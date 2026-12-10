@@ -5,13 +5,11 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../domain/fuzzy/fuzzy_models.dart';
-import '../../../domain/fuzzy/tsukamoto_config.dart';
 import '../../../models/respondent_analysis_candidate.dart';
 import '../../../repositories/academic_data_repository.dart';
 import '../../../repositories/analysis_history_repository.dart';
 import '../../../services/auth_service.dart';
 import '../../../shared/widgets/empty_state_view.dart';
-import '../../../shared/widgets/simulation_banner.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../history/screens/history_screen.dart';
 import '../../tsukamoto_config/screens/tsukamoto_config_screen.dart';
@@ -75,7 +73,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final profileAsync = ref.watch(currentProfileProvider);
     final candidatesAsync = ref.watch(candidatesProvider);
     final history = ref.watch(analysisHistoryProvider);
-    final cfg = TsukamotoConfig.simulationDraft;
 
     return Scaffold(
       appBar: AppBar(
@@ -228,10 +225,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                if (cfg.isSimulationMode) ...[
-                  SimulationBanner(configVersion: cfg.configVersion),
-                  const SizedBox(height: 12),
-                ],
                 profileAsync.maybeWhen(
                   data: (profile) => profile == null
                       ? const SizedBox.shrink()

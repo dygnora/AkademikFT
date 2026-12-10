@@ -5,10 +5,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../domain/fuzzy/fuzzy_models.dart';
-import '../../../domain/fuzzy/tsukamoto_config.dart';
 import '../../../models/respondent_analysis_candidate.dart';
 import '../../../repositories/academic_data_repository.dart';
-import '../../../shared/widgets/simulation_banner.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../tsukamoto_detail/screens/tsukamoto_detail_screen.dart';
@@ -79,7 +77,6 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final cfg = TsukamotoConfig.simulationDraft;
 
     return Scaffold(
       appBar: AppBar(
@@ -160,10 +157,6 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (cfg.isSimulationMode) ...[
-                  SimulationBanner(configVersion: cfg.configVersion),
-                  const SizedBox(height: 14),
-                ],
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(20),

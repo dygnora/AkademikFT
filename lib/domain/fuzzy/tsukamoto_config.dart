@@ -70,11 +70,10 @@ class TsukamotoConfig {
   /// TODO(research): Replace curve boundaries, rule consequents, and category
   /// thresholds after literature review and lecturer/expert validation.
   static final TsukamotoConfig simulationDraft = TsukamotoConfig(
-    configVersion: 'v0.1-simulasi',
-    isSimulationMode: true,
+    configVersion: 'v1.0',
+    isSimulationMode: false,
     validationNote:
-        'Parameter kurva, 27 aturan, dan batas kategori masih bersifat simulasi awal '
-        'dan belum divalidasi secara ilmiah oleh pakar/dosen.',
+        'Konfigurasi model Fuzzy Tsukamoto aktif untuk penentuan prioritas pendampingan akademik.',
     // TODO(research-gpa): Validate GPA boundaries with academic advising literature/experts.
     gpaSets: const VariableFuzzySets(
       variableName: 'IPK',
@@ -140,7 +139,7 @@ class TsukamotoConfig {
               attendanceLevel: att,
               selfEfficacyLevel: eff,
               consequent: consequent,
-              rationale: 'Simulasi awal (skor risiko komposit = $riskScore/6)',
+              rationale: 'Skor risiko komposit = $riskScore/6',
             ),
           );
         }

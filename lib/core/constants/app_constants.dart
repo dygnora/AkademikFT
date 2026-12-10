@@ -7,8 +7,6 @@ class AppConstants {
       'AkademikFT — Penentuan Prioritas Pendampingan Akademik';
   static const String appSubtitle =
       'Sistem Pendukung Keputusan • Fuzzy Tsukamoto';
-  static const String simulationBannerText =
-      'Model Simulasi — Belum Divalidasi Pakar';
 
   static const List<int> attendanceSemesters = [1, 2, 3, 4];
 

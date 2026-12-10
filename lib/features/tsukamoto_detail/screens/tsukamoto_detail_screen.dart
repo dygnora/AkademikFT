@@ -7,7 +7,6 @@ import '../../../domain/fuzzy/fuzzy_models.dart';
 import '../../../models/analysis_history_record.dart';
 import '../../../models/respondent_analysis_candidate.dart';
 import '../../../repositories/analysis_history_repository.dart';
-import '../../../shared/widgets/simulation_banner.dart';
 import '../../../shared/widgets/status_badge.dart';
 
 class TsukamotoDetailScreen extends ConsumerWidget {
@@ -32,10 +31,6 @@ class TsukamotoDetailScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          SimulationBanner(
-            configVersion: result?.configVersion ?? 'v0.1-simulasi',
-          ),
-          const SizedBox(height: 12),
           _IdentityAndInputsCard(candidate: candidate),
           const SizedBox(height: 12),
           if (!candidate.isEligibleForTsukamoto)

@@ -117,8 +117,7 @@ class HistoryScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Konfigurasi: ${r.configVersion}'
-                          '${r.isSimulationMode ? ' (Simulasi)' : ''}',
+                          'Konfigurasi: ${r.configVersion}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

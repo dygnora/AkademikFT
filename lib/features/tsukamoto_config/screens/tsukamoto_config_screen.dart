@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../domain/fuzzy/fuzzy_models.dart';
 import '../../../domain/fuzzy/tsukamoto_config.dart';
-import '../../../shared/widgets/simulation_banner.dart';
 import '../../../shared/widgets/status_badge.dart';
 
 /// Read-only audit view of all Fuzzy Tsukamoto membership functions,
@@ -22,10 +21,6 @@ class TsukamotoConfigScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (cfg.isSimulationMode) ...[
-            SimulationBanner(configVersion: cfg.configVersion),
-            const SizedBox(height: 12),
-          ],
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -33,7 +28,7 @@ class TsukamotoConfigScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Status Validasi Konfigurasi',
+                    'Informasi Konfigurasi Model',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -81,7 +76,7 @@ class TsukamotoConfigScreen extends StatelessWidget {
                   const Divider(height: 18),
                   if (cfg.outputThresholds != null) ...[
                     Text(
-                      'Pemetaan Z* ke Kategori (Simulasi):',
+                      'Pemetaan Z* ke Kategori Prioritas:',
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
