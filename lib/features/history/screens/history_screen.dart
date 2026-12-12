@@ -58,8 +58,11 @@ class HistoryScreen extends ConsumerWidget {
                   'Buka detail perhitungan responden yang siap hitung, lalu tekan '
                   '"Simpan Snapshot ke Riwayat Lokal".',
             )
-          : ListView.separated(
-              padding: const EdgeInsets.all(16),
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 840),
+                child: ListView.separated(
+                  padding: const EdgeInsets.all(16),
               itemCount: records.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
@@ -127,6 +130,8 @@ class HistoryScreen extends ConsumerWidget {
                   ),
                 );
               },
+                ),
+              ),
             ),
     );
   }

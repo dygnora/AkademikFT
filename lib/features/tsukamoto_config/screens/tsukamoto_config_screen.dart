@@ -18,8 +18,11 @@ class TsukamotoConfigScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Parameter & Aturan Tsukamoto'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 840),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
         children: [
           Card(
             child: Padding(
@@ -158,6 +161,8 @@ class TsukamotoConfigScreen extends StatelessWidget {
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }

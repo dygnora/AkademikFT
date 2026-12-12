@@ -28,8 +28,11 @@ class TsukamotoDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Detail Perhitungan Tsukamoto'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 840),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
         children: [
           _IdentityAndInputsCard(candidate: candidate),
           const SizedBox(height: 12),
@@ -97,6 +100,8 @@ class TsukamotoDetailScreen extends ConsumerWidget {
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }

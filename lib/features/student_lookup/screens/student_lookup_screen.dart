@@ -77,12 +77,12 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isWideBar = MediaQuery.sizeOf(context).width >= 480;
 
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
         title: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               padding: const EdgeInsets.all(7),
@@ -100,36 +100,42 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RichText(
-                  text: const TextSpan(
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.3,
-                      color: Colors.white,
-                    ),
-                    children: [
-                      TextSpan(text: 'Akademik'),
-                      TextSpan(
-                        text: 'FT',
-                        style: TextStyle(color: AppTheme.amberHighlight),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RichText(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    text: const TextSpan(
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.3,
+                        color: Colors.white,
                       ),
-                    ],
+                      children: [
+                        TextSpan(text: 'Akademik'),
+                        TextSpan(
+                          text: 'FT',
+                          style: TextStyle(color: AppTheme.amberHighlight),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const Text(
-                  'Cek Prioritas Pendampingan • NIM',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w400,
-                    color: Colors.white70,
+                  const Text(
+                    'Cek Prioritas • NIM',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w400,
+                      color: Colors.white70,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -141,12 +147,19 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
               isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
             ),
           ),
-          TextButton.icon(
-            onPressed: _openStaffLogin,
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
-            label: const Text('PA / Admin'),
-          ),
+          if (isWideBar)
+            TextButton.icon(
+              onPressed: _openStaffLogin,
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
+              label: const Text('PA / Admin'),
+            )
+          else
+            IconButton(
+              tooltip: 'Masuk Dosen PA / Admin',
+              onPressed: _openStaffLogin,
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+            ),
         ],
       ),
       body: Center(
