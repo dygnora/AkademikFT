@@ -2,39 +2,36 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/theme_provider.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../domain/fuzzy/fuzzy_models.dart';
 import '../../../models/respondent_analysis_candidate.dart';
 import '../../../repositories/academic_data_repository.dart';
-import '../../../repositories/analysis_history_repository.dart';
-import '../../../services/auth_service.dart';
 import '../../../shared/widgets/empty_state_view.dart';
+import '../../../shared/widgets/priority_distribution_bar.dart';
 import '../../../shared/widgets/status_badge.dart';
-import '../../history/screens/history_screen.dart';
-import '../../tsukamoto_config/screens/tsukamoto_config_screen.dart';
 import '../../tsukamoto_detail/screens/tsukamoto_detail_screen.dart';
 
 enum _CandidateFilter {
   all('Semua'),
-  eligible('Siap Dihitung'),
-  incomplete('Belum Lengkap'),
   highPriority('Prioritas Tinggi'),
   mediumPriority('Prioritas Sedang'),
-  lowPriority('Prioritas Rendah');
+  lowPriority('Prioritas Rendah'),
+  eligible('Siap Hitung'),
+  incomplete('Data Belum Lengkap');
 
   const _CandidateFilter(this.label);
   final String label;
 }
 
-class DashboardScreen extends ConsumerStatefulWidget {
-  const DashboardScreen({super.key});
+/// Primary Academic Advisor (PA) monitoring view inside MainShellScreen.
+class DashboardView extends ConsumerStatefulWidget {
+  const DashboardView({super.key});
 
   @override
-  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+  ConsumerState<DashboardView> createState() => _DashboardViewState();
 }
 
-class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+class _DashboardViewState extends ConsumerState<DashboardView> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
   _CandidateFilter _filter = _CandidateFilter.all;
@@ -47,18 +44,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Future<void> _refreshAll() async {
-    ref.invalidate(currentProfileProvider);
     ref.invalidate(candidatesProvider);
     try {
       await ref.read(candidatesProvider.future);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Data responden diperbarui.'),
-            duration: Duration(seconds: 1),
-          ),
-        );
-      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -70,449 +58,261 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final profileAsync = ref.watch(currentProfileProvider);
     final candidatesAsync = ref.watch(candidatesProvider);
-    final history = ref.watch(analysisHistoryProvider);
-    final isWideBar = MediaQuery.sizeOf(context).width >= 600;
-    final isDark = ref.watch(themeModeProvider) == ThemeMode.dark;
+    final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 16,
-        title: Row(
+    return RefreshIndicator(
+      onRefresh: _refreshAll,
+      child: candidatesAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, _) => ListView(
+          padding: const EdgeInsets.all(24),
           children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.25),
-                ),
-              ),
-              child: const Icon(
-                Icons.analytics_rounded,
-                size: 20,
-                color: AppTheme.amberHighlight,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RichText(
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    text: const TextSpan(
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.3,
-                        color: Colors.white,
-                      ),
-                      children: [
-                        TextSpan(text: 'Akademik'),
-                        TextSpan(
-                          text: 'FT',
-                          style: TextStyle(color: AppTheme.amberHighlight),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Text(
-                    'SPK • Fuzzy Tsukamoto',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w400,
-                      color: Colors.white70,
-                    ),
-                  ),
-                ],
-              ),
+            EmptyStateView(
+              icon: Icons.cloud_off_outlined,
+              title: 'Gagal memuat data dari Supabase',
+              subtitle: '$err',
             ),
           ],
         ),
-        actions: [
-          if (isWideBar) ...[
-            IconButton(
-              tooltip: 'Parameter & 27 Aturan Tsukamoto',
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const TsukamotoConfigScreen(),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.tune_rounded),
-            ),
-            IconButton(
-              tooltip: 'Riwayat Analisis (${history.length})',
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const HistoryScreen(),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.history_rounded),
-            ),
-            IconButton(
-              tooltip: isDark ? 'Mode Terang (Day)' : 'Mode Gelap (Night)',
-              onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
-              icon: Icon(
-                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              ),
-            ),
-            IconButton(
-              tooltip: 'Muat ulang',
-              onPressed: _refreshAll,
-              icon: const Icon(Icons.refresh),
-            ),
-            IconButton(
-              tooltip: 'Keluar',
-              onPressed: () => ref.read(authServiceProvider).signOut(),
-              icon: const Icon(Icons.logout),
-            ),
-          ] else ...[
-            IconButton(
-              tooltip: isDark ? 'Mode Terang (Day)' : 'Mode Gelap (Night)',
-              onPressed: () => ref.read(themeModeProvider.notifier).toggle(),
-              icon: Icon(
-                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              ),
-            ),
-            PopupMenuButton<String>(
-              tooltip: 'Menu',
-              onSelected: (value) {
-                switch (value) {
-                  case 'config':
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const TsukamotoConfigScreen(),
+        data: (candidates) {
+          final prodiOptions = candidates
+              .map((c) => c.studyProgramName)
+              .toSet()
+              .toList()
+            ..sort();
+
+          final filtered = _applyFilters(candidates);
+          final eligibleCount =
+              candidates.where((c) => c.isEligibleForTsukamoto).length;
+          final incompleteCount = candidates.length - eligibleCount;
+          final highCount = candidates
+              .where(
+                (c) =>
+                    c.tsukamotoResult?.priorityCategory ==
+                    PriorityCategory.high,
+              )
+              .length;
+          final mediumCount = candidates
+              .where(
+                (c) =>
+                    c.tsukamotoResult?.priorityCategory ==
+                    PriorityCategory.medium,
+              )
+              .length;
+          final lowCount = candidates
+              .where(
+                (c) =>
+                    c.tsukamotoResult?.priorityCategory == PriorityCategory.low,
+              )
+              .length;
+
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final isWide = constraints.maxWidth >= 760;
+              final horizontalPadding = isWide
+                  ? ((constraints.maxWidth - 1040)
+                          .clamp(32.0, double.infinity)) /
+                      2
+                  : 16.0;
+
+              return CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      horizontalPadding,
+                      16,
+                      horizontalPadding,
+                      12,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _PrioritySummaryGrid(
+                            total: candidates.length,
+                            highCount: highCount,
+                            mediumCount: mediumCount,
+                            lowCount: lowCount,
+                            incompleteCount: incompleteCount,
+                            isWide: isWide,
+                          ),
+                          if (eligibleCount > 0) ...[
+                            const SizedBox(height: 10),
+                            PriorityDistributionBar(
+                              highCount: highCount,
+                              mediumCount: mediumCount,
+                              lowCount: lowCount,
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Daftar Mahasiswa (${filtered.length})',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                'Urutan: Prioritas Tertinggi',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: _searchController,
+                            onChanged: (v) =>
+                                setState(() => _searchQuery = v.trim()),
+                            decoration: InputDecoration(
+                              hintText: 'Cari nama atau NIM mahasiswa...',
+                              prefixIcon: const Icon(Icons.search),
+                              suffixIcon: _searchQuery.isNotEmpty
+                                  ? IconButton(
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        setState(() => _searchQuery = '');
+                                      },
+                                      icon: const Icon(Icons.clear),
+                                    )
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          if (prodiOptions.length > 1) ...[
+                            DropdownButtonFormField<String?>(
+                              initialValue: _selectedProdi,
+                              decoration: const InputDecoration(
+                                labelText: 'Filter Program Studi',
+                                isDense: true,
+                              ),
+                              items: [
+                                const DropdownMenuItem<String?>(
+                                  value: null,
+                                  child: Text('Semua Program Studi'),
+                                ),
+                                ...prodiOptions.map(
+                                  (p) => DropdownMenuItem<String?>(
+                                    value: p,
+                                    child: Text(p),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (val) =>
+                                  setState(() => _selectedProdi = val),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: _CandidateFilter.values.map((f) {
+                                final selected = _filter == f;
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: FilterChip(
+                                    label: Text(f.label),
+                                    selected: selected,
+                                    onSelected: (_) =>
+                                        setState(() => _filter = f),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ],
                       ),
-                    );
-                  case 'history':
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const HistoryScreen(),
+                    ),
+                  ),
+                  if (filtered.isEmpty)
+                    SliverPadding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: horizontalPadding,
                       ),
-                    );
-                  case 'refresh':
-                    _refreshAll();
-                  case 'logout':
-                    ref.read(authServiceProvider).signOut();
-                }
-              },
-              itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: 'config',
-                  child: ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.tune_rounded),
-                    title: Text('Parameter & 27 Aturan'),
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'history',
-                  child: ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.history_rounded),
-                    title: Text('Riwayat Analisis (${history.length})'),
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: 'refresh',
-                  child: ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.refresh),
-                    title: Text('Muat Ulang Data'),
-                  ),
-                ),
-                const PopupMenuDivider(),
-                const PopupMenuItem(
-                  value: 'logout',
-                  child: ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.logout),
-                    title: Text('Keluar'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _refreshAll,
-        child: candidatesAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (err, _) => ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              EmptyStateView(
-                icon: Icons.cloud_off_outlined,
-                title: 'Gagal memuat data dari Supabase',
-                subtitle: '$err',
-              ),
-            ],
-          ),
-          data: (candidates) {
-            final prodiOptions = candidates
-                .map((c) => c.studyProgramName)
-                .toSet()
-                .toList()
-              ..sort();
-
-            final filtered = _applyFilters(candidates);
-            final eligibleCount =
-                candidates.where((c) => c.isEligibleForTsukamoto).length;
-            final incompleteCount = candidates.length - eligibleCount;
-            final highCount = candidates
-                .where(
-                  (c) =>
-                      c.tsukamotoResult?.priorityCategory ==
-                      PriorityCategory.high,
-                )
-                .length;
-            final mediumCount = candidates
-                .where(
-                  (c) =>
-                      c.tsukamotoResult?.priorityCategory ==
-                      PriorityCategory.medium,
-                )
-                .length;
-            final lowCount = candidates
-                .where(
-                  (c) =>
-                      c.tsukamotoResult?.priorityCategory ==
-                      PriorityCategory.low,
-                )
-                .length;
-
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                final isWide = constraints.maxWidth >= 760;
-                final horizontalPadding = isWide
-                    ? ((constraints.maxWidth - 1040).clamp(32.0, double.infinity)) / 2
-                    : 16.0;
-
-                return CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
+                      sliver: const SliverToBoxAdapter(
+                        child: EmptyStateView(
+                          icon: Icons.person_search_outlined,
+                          title: 'Tidak ada mahasiswa yang cocok',
+                          subtitle:
+                              'Ubah kata kunci pencarian atau filter prioritas.',
+                        ),
+                      ),
+                    )
+                  else if (isWide)
                     SliverPadding(
                       padding: EdgeInsets.fromLTRB(
                         horizontalPadding,
-                        16,
+                        0,
                         horizontalPadding,
-                        12,
+                        20,
                       ),
-                      sliver: SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            profileAsync.maybeWhen(
-                              data: (profile) => profile == null
-                                  ? const SizedBox.shrink()
-                                  : Padding(
-                                      padding: const EdgeInsets.only(bottom: 12),
-                                      child: Text(
-                                        'Masuk sebagai ${profile.fullName} (${profile.role.dbValue})',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
-                                      ),
-                                    ),
-                              orElse: () => const SizedBox.shrink(),
-                            ),
-                            _SummaryRow(
-                              total: candidates.length,
-                              eligible: eligibleCount,
-                              incomplete: incompleteCount,
-                              savedCount: history.length,
-                            ),
-                            if (eligibleCount > 0) ...[
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  StatusBadge(
-                                    label: 'Prioritas Tinggi: $highCount',
-                                    color: const Color(0xFFDC2626),
-                                    icon: Icons.priority_high_rounded,
+                      sliver: SliverList.builder(
+                        itemCount: (filtered.length / 2).ceil(),
+                        itemBuilder: (context, rowIndex) {
+                          final leftIndex = rowIndex * 2;
+                          final rightIndex = leftIndex + 1;
+                          final left = filtered[leftIndex];
+                          final right = rightIndex < filtered.length
+                              ? filtered[rightIndex]
+                              : null;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: _CandidateCard(
+                                    candidate: left,
+                                    onTap: () => _openDetail(left),
                                   ),
-                                  StatusBadge(
-                                    label: 'Prioritas Sedang: $mediumCount',
-                                    color: const Color(0xFFD97706),
-                                    icon: Icons.remove_circle_outline,
-                                  ),
-                                  StatusBadge(
-                                    label: 'Prioritas Rendah: $lowCount',
-                                    color: const Color(0xFF15803D),
-                                    icon: Icons.check_circle_outline,
-                                  ),
-                                ],
-                              ),
-                            ],
-                            const SizedBox(height: 14),
-                            TextField(
-                              controller: _searchController,
-                              onChanged: (v) =>
-                                  setState(() => _searchQuery = v.trim()),
-                              decoration: InputDecoration(
-                                hintText:
-                                    'Cari nama, NIM, atau kode responden...',
-                                prefixIcon: const Icon(Icons.search),
-                                suffixIcon: _searchQuery.isNotEmpty
-                                    ? IconButton(
-                                        onPressed: () {
-                                          _searchController.clear();
-                                          setState(() => _searchQuery = '');
-                                        },
-                                        icon: const Icon(Icons.clear),
-                                      )
-                                    : null,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            if (prodiOptions.length > 1) ...[
-                              DropdownButtonFormField<String?>(
-                                initialValue: _selectedProdi,
-                                decoration: const InputDecoration(
-                                  labelText: 'Filter Program Studi',
-                                  isDense: true,
                                 ),
-                                items: [
-                                  const DropdownMenuItem<String?>(
-                                    value: null,
-                                    child: Text('Semua Program Studi'),
-                                  ),
-                                  ...prodiOptions.map(
-                                    (p) => DropdownMenuItem<String?>(
-                                      value: p,
-                                      child: Text(p),
-                                    ),
-                                  ),
-                                ],
-                                onChanged: (val) =>
-                                    setState(() => _selectedProdi = val),
-                              ),
-                              const SizedBox(height: 10),
-                            ],
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: _CandidateFilter.values.map((f) {
-                                  final selected = _filter == f;
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: FilterChip(
-                                      label: Text(f.label),
-                                      selected: selected,
-                                      onSelected: (_) =>
-                                          setState(() => _filter = f),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: right != null
+                                      ? _CandidateCard(
+                                          candidate: right,
+                                          onTap: () => _openDetail(right),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          );
+                        },
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        horizontalPadding,
+                        0,
+                        horizontalPadding,
+                        20,
+                      ),
+                      sliver: SliverList.builder(
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) {
+                          final c = filtered[index];
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: _CandidateCard(
+                              candidate: c,
+                              onTap: () => _openDetail(c),
+                            ),
+                          );
+                        },
                       ),
                     ),
-                    if (filtered.isEmpty)
-                      SliverPadding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: horizontalPadding,
-                        ),
-                        sliver: const SliverToBoxAdapter(
-                          child: EmptyStateView(
-                            icon: Icons.person_search_outlined,
-                            title: 'Tidak ada responden yang cocok',
-                            subtitle:
-                                'Ubah kata kunci pencarian atau filter status kelengkapan data.',
-                          ),
-                        ),
-                      )
-                    else if (isWide)
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          horizontalPadding,
-                          0,
-                          horizontalPadding,
-                          20,
-                        ),
-                        sliver: SliverList.builder(
-                          itemCount: (filtered.length / 2).ceil(),
-                          itemBuilder: (context, rowIndex) {
-                            final leftIndex = rowIndex * 2;
-                            final rightIndex = leftIndex + 1;
-                            final left = filtered[leftIndex];
-                            final right = rightIndex < filtered.length
-                                ? filtered[rightIndex]
-                                : null;
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: _CandidateCard(
-                                      candidate: left,
-                                      onTap: () => _openDetail(left),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: right != null
-                                        ? _CandidateCard(
-                                            candidate: right,
-                                            onTap: () => _openDetail(right),
-                                          )
-                                        : const SizedBox.shrink(),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          horizontalPadding,
-                          0,
-                          horizontalPadding,
-                          20,
-                        ),
-                        sliver: SliverList.builder(
-                          itemCount: filtered.length,
-                          itemBuilder: (context, index) {
-                            final c = filtered[index];
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: _CandidateCard(
-                                candidate: c,
-                                onTap: () => _openDetail(c),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                  ],
-                );
-              },
-            );
-          },
-        ),
+                ],
+              );
+            },
+          );
+        },
       ),
     );
   }
@@ -552,7 +352,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       };
     }).toList();
 
-    // Sort highest priority score first so Dosen PA sees urgent students at the top.
     list.sort((a, b) {
       final scoreA = a.tsukamotoResult?.finalScore;
       final scoreB = b.tsukamotoResult?.finalScore;
@@ -571,55 +370,106 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 }
 
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
+class _PrioritySummaryGrid extends StatelessWidget {
+  const _PrioritySummaryGrid({
     required this.total,
-    required this.eligible,
-    required this.incomplete,
-    required this.savedCount,
+    required this.highCount,
+    required this.mediumCount,
+    required this.lowCount,
+    required this.incompleteCount,
+    required this.isWide,
   });
 
   final int total;
-  final int eligible;
-  final int incomplete;
-  final int savedCount;
+  final int highCount;
+  final int mediumCount;
+  final int lowCount;
+  final int incompleteCount;
+  final bool isWide;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
+    final tiles = [
+      _StatTile(
+        label: 'Total Dimonitor',
+        value: '$total',
+        icon: Icons.groups_outlined,
+        color: theme.colorScheme.primary,
+      ),
+      _StatTile(
+        label: 'Prioritas Tinggi',
+        value: '$highCount',
+        icon: Icons.priority_high_rounded,
+        color: const Color(0xFFDC2626),
+      ),
+      _StatTile(
+        label: 'Prioritas Sedang',
+        value: '$mediumCount',
+        icon: Icons.trending_flat_rounded,
+        color: const Color(0xFFD97706),
+      ),
+      _StatTile(
+        label: 'Prioritas Rendah',
+        value: '$lowCount',
+        icon: Icons.check_circle_outline_rounded,
+        color: const Color(0xFF15803D),
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: _StatTile(
-            label: 'Total',
-            value: '$total',
-            color: theme.colorScheme.primary,
+        if (isWide)
+          Row(
+            children: [
+              for (var i = 0; i < tiles.length; i++) ...[
+                Expanded(child: tiles[i]),
+                if (i < tiles.length - 1) const SizedBox(width: 10),
+              ],
+            ],
+          )
+        else
+          Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(child: tiles[0]),
+                  const SizedBox(width: 8),
+                  Expanded(child: tiles[1]),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: tiles[2]),
+                  const SizedBox(width: 8),
+                  Expanded(child: tiles[3]),
+                ],
+              ),
+            ],
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _StatTile(
-            label: 'Siap Hitung',
-            value: '$eligible',
-            color: const Color(0xFF15803D),
+        if (incompleteCount > 0) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(
+                Icons.info_outline,
+                size: 15,
+                color: AppTheme.secondaryColor,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '$incompleteCount mahasiswa belum dapat dihitung karena data belum lengkap.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _StatTile(
-            label: 'Belum Lengkap',
-            value: '$incomplete',
-            color: AppTheme.secondaryColor,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _StatTile(
-            label: 'Riwayat',
-            value: '$savedCount',
-            color: const Color(0xFF0284C7),
-          ),
-        ),
+        ],
       ],
     );
   }
@@ -629,35 +479,54 @@ class _StatTile extends StatelessWidget {
   const _StatTile({
     required this.label,
     required this.value,
+    required this.icon,
     required this.color,
   });
 
   final String label;
   final String value;
+  final IconData icon;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-        child: Column(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        child: Row(
           children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: color,
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
               ),
+              child: Icon(icon, size: 18, color: color),
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: color,
+                    ),
+                  ),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -730,7 +599,7 @@ class _CandidateCard extends StatelessWidget {
                     )
                   else
                     const StatusBadge(
-                      label: 'Tidak Ada Aturan Aktif',
+                      label: 'Tidak Dapat Dihitung',
                       color: Colors.grey,
                     ),
                 ],
@@ -803,28 +672,29 @@ class _MetricChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: RichText(
-        text: TextSpan(
-          style: theme.textTheme.bodySmall,
-          children: [
-            TextSpan(
-              text: '$label: ',
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: 11,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            TextSpan(
-              text: value,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurface,
-              ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: theme.colorScheme.onSurface,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

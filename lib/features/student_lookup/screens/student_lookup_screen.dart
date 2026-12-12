@@ -11,8 +11,8 @@ import '../../../shared/widgets/status_badge.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../tsukamoto_detail/screens/tsukamoto_detail_screen.dart';
 
-/// Default landing screen for students: look up mentoring priority by exact NIM
-/// without requiring an account or exposing other students' data.
+/// Default landing portal for students to check their own mentoring priority
+/// status using their exact NIM without exposing other students' data.
 class StudentLookupScreen extends ConsumerStatefulWidget {
   const StudentLookupScreen({super.key});
 
@@ -62,7 +62,7 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
         _hasSearched = true;
         _candidate = null;
         _errorMessage =
-            'Gagal mencari data NIM. Pastikan fungsi RPC Supabase sudah aktif dan koneksi internet lancar.\n($e)';
+            'Tidak dapat memeriksa data saat ini. Pastikan koneksi internet stabil dan layanan backend aktif.';
       });
     }
   }
@@ -94,7 +94,7 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
                 ),
               ),
               child: const Icon(
-                Icons.analytics_rounded,
+                Icons.school_rounded,
                 size: 20,
                 color: AppTheme.amberHighlight,
               ),
@@ -125,7 +125,7 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
                     ),
                   ),
                   const Text(
-                    'Cek Prioritas • NIM',
+                    'Pendampingan Akademik',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -166,10 +166,27 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 540),
+            constraints: const BoxConstraints(maxWidth: 560),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Text(
+                  'Cek Status Pendampingan Akademik',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Sistem pendukung keputusan untuk memantau kesiapan akademik '
+                  'dan prioritas bimbingan berdasarkan IPK, kehadiran, dan keyakinan diri.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 18),
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(20),
@@ -178,27 +195,13 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            'Cek Hasil Pendampingan Akademik',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Masukkan NIM Anda secara tepat untuk melihat status data dan hasil perhitungan Fuzzy Tsukamoto milik Anda sendiri.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
                           TextFormField(
                             controller: _nimController,
                             textInputAction: TextInputAction.search,
                             onFieldSubmitted: (_) => _search(),
                             decoration: InputDecoration(
                               labelText: 'Nomor Induk Mahasiswa (NIM)',
-                              hintText: 'Contoh: 231011400123',
+                              hintText: 'Masukkan NIM Anda secara lengkap',
                               prefixIcon: const Icon(Icons.badge_outlined),
                               suffixIcon: _nimController.text.isNotEmpty
                                   ? IconButton(
@@ -220,7 +223,7 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
                                 return 'NIM wajib diisi';
                               }
                               if (value.trim().length < 4) {
-                                return 'Masukkan NIM yang valid';
+                                return 'Masukkan NIM yang valid (minimal 4 karakter)';
                               }
                               return null;
                             },
@@ -239,7 +242,9 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
                                   )
                                 : const Icon(Icons.search),
                             label: Text(
-                              _isSearching ? 'Mencari...' : 'Cari Data NIM',
+                              _isSearching
+                                  ? 'Memeriksa Data...'
+                                  : 'Cek Status Saya',
                             ),
                           ),
                         ],
@@ -252,9 +257,21 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Text(
-                        _errorMessage!,
-                        style: TextStyle(color: theme.colorScheme.error),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            color: theme.colorScheme.error,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _errorMessage!,
+                              style: TextStyle(color: theme.colorScheme.error),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   )
@@ -278,7 +295,7 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Pastikan NIM yang Anda masukkan sudah benar dan terdaftar pada AkademikQ.',
+                            'Pastikan NIM yang dimasukkan sudah tepat dan terdaftar di sistem.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -290,13 +307,13 @@ class _StudentLookupScreenState extends ConsumerState<StudentLookupScreen> {
                   )
                 else if (_candidate != null)
                   _StudentResultCard(candidate: _candidate!),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 Center(
                   child: TextButton.icon(
                     onPressed: _openStaffLogin,
                     icon: const Icon(Icons.login, size: 18),
                     label: const Text(
-                      'Masuk sebagai Dosen PA / Admin (Opsional)',
+                      'Masuk sebagai Dosen PA / Admin',
                     ),
                   ),
                 ),
@@ -398,7 +415,7 @@ class _StudentResultCard extends StatelessWidget {
             if (!candidate.isEligibleForTsukamoto) ...[
               const SizedBox(height: 10),
               Text(
-                'Alasan belum dapat dihitung:\n• ${candidate.eligibilityIssues.join('\n• ')}',
+                'Status kelengkapan:\n• ${candidate.eligibilityIssues.join('\n• ')}',
                 style: TextStyle(
                   fontSize: 12.5,
                   color: theme.colorScheme.onSurfaceVariant,
@@ -415,12 +432,13 @@ class _StudentResultCard extends StatelessWidget {
                       builder: (_) => TsukamotoDetailScreen(
                         candidate: candidate,
                         showSaveHistoryButton: false,
+                        isPublicStudentView: true,
                       ),
                     ),
                   );
                 },
                 icon: const Icon(Icons.visibility_outlined),
-                label: const Text('Lihat Penjelasan & Rincian'),
+                label: const Text('Lihat Ringkasan & Saran'),
               ),
             ),
           ],

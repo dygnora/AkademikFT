@@ -5,7 +5,7 @@ import 'core/config/supabase_config.dart';
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
-import 'features/dashboard/screens/dashboard_screen.dart';
+import 'features/shell/screens/main_shell_screen.dart';
 import 'features/student_lookup/screens/student_lookup_screen.dart';
 import 'services/auth_service.dart';
 import 'services/supabase_service.dart';
@@ -66,7 +66,7 @@ class _AuthGate extends ConsumerWidget {
         if (state.session == null) {
           return const StudentLookupScreen();
         }
-        return const DashboardScreen();
+        return const MainShellScreen();
       },
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),

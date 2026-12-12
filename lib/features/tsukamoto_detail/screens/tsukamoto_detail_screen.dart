@@ -4,20 +4,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../domain/fuzzy/fuzzy_models.dart';
+import '../../../domain/guidance/mentoring_guidance_helper.dart';
 import '../../../models/analysis_history_record.dart';
 import '../../../models/respondent_analysis_candidate.dart';
 import '../../../repositories/analysis_history_repository.dart';
+import '../../../shared/widgets/indicator_metric_card.dart';
 import '../../../shared/widgets/status_badge.dart';
+import 'tsukamoto_audit_screen.dart';
 
+/// User-facing Student Detail screen focused on mentoring priority,
+/// academic indicators, factual interpretation, and PA follow-up guidance.
 class TsukamotoDetailScreen extends ConsumerWidget {
   const TsukamotoDetailScreen({
     super.key,
     required this.candidate,
     this.showSaveHistoryButton = true,
+    this.isPublicStudentView = false,
   });
 
   final RespondentAnalysisCandidate candidate;
   final bool showSaveHistoryButton;
+  final bool isPublicStudentView;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,7 +32,7 @@ class TsukamotoDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ringkasan Pendampingan'),
+        title: const Text('Detail Pendampingan Mahasiswa'),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -33,7 +40,7 @@ class TsukamotoDetailScreen extends ConsumerWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              _StudentHeaderCard(candidate: candidate),
+              _StudentIdentityCard(candidate: candidate),
               const SizedBox(height: 12),
               if (!candidate.isEligibleForTsukamoto)
                 _IneligibleCard(issues: candidate.eligibilityIssues)
@@ -42,7 +49,7 @@ class TsukamotoDetailScreen extends ConsumerWidget {
                   result.finalScore == null)
                 _NoActiveRuleCard(configVersion: result?.configVersion ?? '-')
               else ...[
-                _PriorityHeroCard(
+                _PriorityResultCard(
                   result: result,
                   onSaveHistory: showSaveHistoryButton
                       ? () async {
@@ -78,11 +85,35 @@ class TsukamotoDetailScreen extends ConsumerWidget {
                       : null,
                 ),
                 const SizedBox(height: 12),
-                _IndicatorsSummaryCard(candidate: candidate, result: result),
+                _AcademicIndicatorsCard(
+                  candidate: candidate,
+                  result: result,
+                  showDimensions: !isPublicStudentView,
+                ),
                 const SizedBox(height: 12),
-                _TsukamotoAuditSection(result: result),
+                _InterpretationAndGuidanceCard(
+                  guidance: MentoringGuidanceHelper.build(result),
+                  isPublicStudentView: isPublicStudentView,
+                ),
+                if (!isPublicStudentView) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => TsukamotoAuditScreen(
+                            candidate: candidate,
+                            result: result,
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.calculate_outlined),
+                    label: const Text('Audit Perhitungan Fuzzy Tsukamoto'),
+                  ),
+                ],
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
             ],
           ),
         ),
@@ -91,8 +122,8 @@ class TsukamotoDetailScreen extends ConsumerWidget {
   }
 }
 
-class _StudentHeaderCard extends StatelessWidget {
-  const _StudentHeaderCard({required this.candidate});
+class _StudentIdentityCard extends StatelessWidget {
+  const _StudentIdentityCard({required this.candidate});
 
   final RespondentAnalysisCandidate candidate;
 
@@ -103,21 +134,23 @@ class _StudentHeaderCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             CircleAvatar(
-              radius: 22,
+              radius: 24,
               backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.12),
               child: Text(
                 candidate.fullName.isNotEmpty
                     ? candidate.fullName[0].toUpperCase()
                     : '?',
                 style: TextStyle(
+                  fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: theme.colorScheme.primary,
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,15 +161,17 @@ class _StudentHeaderCard extends StatelessWidget {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
-                    'NIM ${candidate.nim} • ${candidate.studyProgramName} (${candidate.cohortYear})',
+                    'NIM ${candidate.nim} • Angkatan ${candidate.cohortYear}',
                     style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w600,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
+                  const SizedBox(height: 2),
                   Text(
-                    '${candidate.concentrationName} • Kelas ${candidate.classType.dbValue}',
+                    '${candidate.studyProgramName} — ${candidate.concentrationName} (${candidate.classType.dbValue})',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -151,8 +186,8 @@ class _StudentHeaderCard extends StatelessWidget {
   }
 }
 
-class _PriorityHeroCard extends StatelessWidget {
-  const _PriorityHeroCard({
+class _PriorityResultCard extends StatelessWidget {
+  const _PriorityResultCard({
     required this.result,
     this.onSaveHistory,
   });
@@ -166,28 +201,23 @@ class _PriorityHeroCard extends StatelessWidget {
     final score = result.finalScore!;
     final category = result.priorityCategory;
 
-    final (color, headline, advice, icon) = switch (category) {
+    final (color, title, icon) = switch (category) {
       PriorityCategory.high => (
           const Color(0xFFDC2626),
           'Prioritas Tinggi',
-          'Mahasiswa ini disarankan segera mendapat pendampingan atau konsultasi akademik.',
           Icons.priority_high_rounded,
         ),
       PriorityCategory.medium => (
           const Color(0xFFD97706),
           'Prioritas Sedang',
-          'Disarankan pemantauan berkala dan diskusi ringan saat bimbingan PA.',
           Icons.trending_flat_rounded,
         ),
       PriorityCategory.low || null => (
           const Color(0xFF15803D),
           'Prioritas Rendah',
-          'Kondisi akademik terpantau baik; pendampingan rutin standar sudah memadai.',
           Icons.check_circle_outline_rounded,
         ),
     };
-
-    final reasonText = _buildHumanSummary(result);
 
     return Card(
       child: Padding(
@@ -203,7 +233,7 @@ class _PriorityHeroCard extends StatelessWidget {
                     color: color.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icon, color: color, size: 26),
+                  child: Icon(icon, color: color, size: 24),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -211,21 +241,38 @@ class _PriorityHeroCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        headline,
+                        'Hasil Prioritas Pendampingan',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(
+                        title,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800,
                           color: color,
                         ),
                       ),
-                      Text(
-                        'Skor Prioritas: ${AppFormatters.formatScore(score)} dari 100',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
                     ],
                   ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      AppFormatters.formatScore(score),
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: color,
+                      ),
+                    ),
+                    Text(
+                      'dari 100',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -235,37 +282,16 @@ class _PriorityHeroCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: (score / 100).clamp(0.0, 1.0),
                 minHeight: 10,
-                backgroundColor:
-                    theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                backgroundColor: theme.colorScheme.surfaceContainerHighest
+                    .withValues(alpha: 0.6),
                 color: color,
               ),
             ),
-            const SizedBox(height: 14),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    advice,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    reasonText,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+            const SizedBox(height: 10),
+            Text(
+              'Indikator pendukung keputusan untuk pertimbangan Dosen PA.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             if (onSaveHistory != null) ...[
@@ -284,44 +310,26 @@ class _PriorityHeroCard extends StatelessWidget {
       ),
     );
   }
-
-  String _buildHumanSummary(TsukamotoResult r) {
-    final gpaLabel = _dominantLabel(r.gpaMembership);
-    final attLabel = _dominantLabel(r.attendanceMembership);
-    final effLabel = _dominantLabel(r.selfEfficacyMembership);
-
-    final lowFactors = <String>[];
-    if (gpaLabel == 'Rendah') lowFactors.add('IPK');
-    if (attLabel == 'Rendah') lowFactors.add('Kehadiran');
-    if (effLabel == 'Rendah') lowFactors.add('Keyakinan Diri Akademik');
-
-    if (lowFactors.isNotEmpty) {
-      return 'Faktor utama yang perlu diperhatikan: ${lowFactors.join(', ')}. '
-          '(IPK: $gpaLabel, Kehadiran: $attLabel, Keyakinan Diri: $effLabel).';
-    }
-    return 'Profil indikator saat ini: IPK $gpaLabel, Kehadiran $attLabel, '
-        'dan Keyakinan Diri Akademik $effLabel.';
-  }
-
-  String _dominantLabel(VariableMembership m) {
-    if (m.low >= m.medium && m.low >= m.high) return 'Rendah';
-    if (m.medium >= m.low && m.medium >= m.high) return 'Sedang';
-    return 'Tinggi';
-  }
 }
 
-class _IndicatorsSummaryCard extends StatelessWidget {
-  const _IndicatorsSummaryCard({
+class _AcademicIndicatorsCard extends StatelessWidget {
+  const _AcademicIndicatorsCard({
     required this.candidate,
     required this.result,
+    required this.showDimensions,
   });
 
   final RespondentAnalysisCandidate candidate;
   final TsukamotoResult result;
+  final bool showDimensions;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final (gpaLabel, gpaColor) = _levelBadge(result.gpaMembership);
+    final (attLabel, attColor) = _levelBadge(result.attendanceMembership);
+    final (effLabel, effColor) = _levelBadge(result.selfEfficacyMembership);
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -329,43 +337,48 @@ class _IndicatorsSummaryCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Kondisi 3 Indikator Akademik',
+              'Indikator Akademik Utama',
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 12),
-            _IndicatorTile(
+            const SizedBox(height: 14),
+            IndicatorMetricCard(
               icon: Icons.school_outlined,
               title: 'IPK',
               valueText: AppFormatters.formatGpa(candidate.gpa),
-              scaleText: 'Skala 0.00 – 4.00',
-              progress: (result.input.gpa / 4.0).clamp(0.0, 1.0),
-              membership: result.gpaMembership,
+              contextText: 'Skala 0.00 – 4.00 • Sumber: Asesmen Terkunci',
+              progress: result.input.gpa / 4.0,
+              statusLabel: gpaLabel,
+              statusColor: gpaColor,
             ),
-            const Divider(height: 20),
-            _IndicatorTile(
+            const Divider(height: 22),
+            IndicatorMetricCard(
               icon: Icons.event_available_outlined,
-              title: 'Kehadiran (${candidate.completedSemesters}/4 Sem)',
+              title: 'Kehadiran',
               valueText: AppFormatters.formatAttendance(
                 candidate.attendanceAverage,
               ),
-              scaleText: 'Rata-rata 4 semester',
-              progress: (result.input.attendance / 100.0).clamp(0.0, 1.0),
-              membership: result.attendanceMembership,
+              contextText:
+                  'Rata-rata ${candidate.completedSemesters}/4 semester lengkap (0–100%)',
+              progress: result.input.attendance / 100.0,
+              statusLabel: attLabel,
+              statusColor: attColor,
             ),
-            const Divider(height: 20),
-            _IndicatorTile(
+            const Divider(height: 22),
+            IndicatorMetricCard(
               icon: Icons.psychology_outlined,
-              title: 'Keyakinan Diri Akademik',
+              title: 'Academic Self-Efficacy',
               valueText: AppFormatters.formatSelfEfficacy(
                 candidate.selfEfficacyScore,
               ),
-              scaleText: 'Skala 1.00 – 4.00',
-              progress: ((result.input.selfEfficacy - 1.0) / 3.0).clamp(0.0, 1.0),
-              membership: result.selfEfficacyMembership,
+              contextText:
+                  'Skala 1.00 – 4.00 (${candidate.answeredQuestionsCount}/${candidate.totalActiveQuestionsCount} butir terjawab)',
+              progress: (result.input.selfEfficacy - 1.0) / 3.0,
+              statusLabel: effLabel,
+              statusColor: effColor,
             ),
-            if (candidate.dimensionScores.isNotEmpty) ...[
+            if (showDimensions && candidate.dimensionScores.isNotEmpty) ...[
               const SizedBox(height: 8),
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
@@ -408,74 +421,6 @@ class _IndicatorsSummaryCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _IndicatorTile extends StatelessWidget {
-  const _IndicatorTile({
-    required this.icon,
-    required this.title,
-    required this.valueText,
-    required this.scaleText,
-    required this.progress,
-    required this.membership,
-  });
-
-  final IconData icon;
-  final String title;
-  final String valueText;
-  final String scaleText;
-  final double progress;
-  final VariableMembership membership;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final (levelLabel, levelColor) = _levelBadge(membership);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, size: 18, color: theme.colorScheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-            StatusBadge(label: levelLabel, color: levelColor),
-            const SizedBox(width: 8),
-            Text(
-              valueText,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 6,
-            backgroundColor:
-                theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-            color: levelColor,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          scaleText,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
 
   (String, Color) _levelBadge(VariableMembership m) {
     if (m.low >= m.medium && m.low >= m.high) {
@@ -488,245 +433,91 @@ class _IndicatorTile extends StatelessWidget {
   }
 }
 
-class _TsukamotoAuditSection extends StatelessWidget {
-  const _TsukamotoAuditSection({required this.result});
+class _InterpretationAndGuidanceCard extends StatelessWidget {
+  const _InterpretationAndGuidanceCard({
+    required this.guidance,
+    required this.isPublicStudentView,
+  });
 
-  final TsukamotoResult result;
+  final MentoringGuidance guidance;
+  final bool isPublicStudentView;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
-      child: ExpansionTile(
-        initiallyExpanded: false,
-        title: Text(
-          'Rincian Perhitungan Fuzzy Tsukamoto',
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        subtitle: Text(
-          'Buka untuk melihat nilai μ, ${result.activeRules.length} aturan aktif, dan rumus Z*',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        children: [
-          const Divider(),
-          const SizedBox(height: 6),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              '1. Fuzzifikasi (Kecocokan Kategori)',
-              style: theme.textTheme.bodyMedium?.copyWith(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Interpretasi Hasil',
+              style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Menunjukkan seberapa cocok nilai mahasiswa dengan tiap kategori (0%–100%). '
-              'Nilai di area peralihan dapat masuk ke dua kategori sekaligus.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            const SizedBox(height: 8),
+            Text(
+              guidance.interpretation,
+              style: theme.textTheme.bodyMedium,
             ),
-          ),
-          const SizedBox(height: 10),
-          _MembershipRow(
-            title: 'IPK (${AppFormatters.formatGpa(result.input.gpa)})',
-            mem: result.gpaMembership,
-          ),
-          const SizedBox(height: 8),
-          _MembershipRow(
-            title:
-                'Kehadiran (${AppFormatters.formatAttendance(result.input.attendance)})',
-            mem: result.attendanceMembership,
-          ),
-          const SizedBox(height: 8),
-          _MembershipRow(
-            title:
-                'Self-Efficacy (${AppFormatters.formatSelfEfficacy(result.input.selfEfficacy)})',
-            mem: result.selfEfficacyMembership,
-          ),
-          const Divider(height: 24),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              '2. Inferensi (${result.activeRules.length} Aturan Aktif dari 27)',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Hanya kombinasi kategori yang nilainya > 0% yang mengaktifkan aturan. '
-              'Bobot αᵢ diambil dari nilai terkecil, lalu menghasilkan skor aturan zᵢ.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          ...result.activeRules.map(
-            (r) => Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest
-                    .withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Aturan #${r.rule.ruleNumber}: ${r.rule.expression}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'αᵢ = min(${AppFormatters.formatMembership(r.gpaDegree)}, '
-                    '${AppFormatters.formatMembership(r.attendanceDegree)}, '
-                    '${AppFormatters.formatMembership(r.selfEfficacyDegree)}) '
-                    '= ${AppFormatters.formatMembership(r.alphaPredicate)}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  Text(
-                    'zᵢ = ${AppFormatters.formatScore(r.crispZ)}  •  '
-                    'αᵢ × zᵢ = ${AppFormatters.formatScore(r.weightedContribution)}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+            const SizedBox(height: 10),
+            ...guidance.contributingFactors.map(
+              (f) => Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.circle,
+                      size: 6,
                       color: theme.colorScheme.primary,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        f,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          const Divider(height: 20),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              '3. Defuzzifikasi (Skor Akhir Gabungan)',
-              style: theme.textTheme.bodyMedium?.copyWith(
+            const Divider(height: 24),
+            Text(
+              isPublicStudentView
+                  ? 'Saran Langkah Berikutnya'
+                  : 'Rekomendasi Tindak Lanjut (Bahan Pertimbangan PA)',
+              style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Menggabungkan seluruh skor aturan zᵢ berdasarkan bobot αᵢ menjadi skor akhir 0–100.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          _DefuzzificationBreakdown(result: result),
-        ],
-      ),
-    );
-  }
-}
-
-class _DefuzzificationBreakdown extends StatelessWidget {
-  const _DefuzzificationBreakdown({required this.result});
-
-  final TsukamotoResult result;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final active = result.activeRules;
-    final weightedExpr = active
-        .map(
-          (r) =>
-              '(${r.alphaPredicate.toStringAsFixed(2)} × ${r.crispZ.toStringAsFixed(2)})',
-        )
-        .join(' + ');
-    final alphaExpr = active
-        .map((r) => r.alphaPredicate.toStringAsFixed(2))
-        .join(' + ');
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Langkah A — Total Skor Terbobot  ∑(αᵢ × zᵢ)',
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '$weightedExpr = ${result.sumAlphaZ.toStringAsFixed(4)}',
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Langkah B — Total Bobot Aturan  ∑αᵢ',
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '$alphaExpr = ${result.sumAlpha.toStringAsFixed(4)}',
-            style: theme.textTheme.bodySmall,
-          ),
-          const Divider(height: 18),
-          Text(
-            'Langkah C — Hasil Akhir  Z* = ∑(αᵢ × zᵢ) ÷ ∑αᵢ',
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${result.sumAlphaZ.toStringAsFixed(4)} ÷ '
-                  '${result.sumAlpha.toStringAsFixed(4)} = '
-                  '${AppFormatters.formatScore(result.finalScore)}',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: theme.colorScheme.primary,
-                  ),
+            const SizedBox(height: 8),
+            ...guidance.followUpSuggestions.map(
+              (s) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.lightbulb_outline,
+                      size: 16,
+                      color: theme.colorScheme.secondary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(s, style: theme.textTheme.bodySmall),
+                    ),
+                  ],
                 ),
               ),
-              if (result.priorityCategory != null)
-                StatusBadge(
-                  label: 'Prioritas ${result.priorityCategory!.label}',
-                  color: switch (result.priorityCategory!) {
-                    PriorityCategory.high => const Color(0xFFDC2626),
-                    PriorityCategory.medium => const Color(0xFFD97706),
-                    PriorityCategory.low => const Color(0xFF15803D),
-                  },
-                ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -747,13 +538,13 @@ class _IneligibleCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const StatusBadge(
-              label: 'Belum Dapat Dihitung',
+              label: 'Data Belum Lengkap — Belum Dapat Dihitung',
               color: AppTheme.secondaryColor,
               icon: Icons.block_outlined,
             ),
             const SizedBox(height: 12),
             Text(
-              'Data mahasiswa belum lengkap untuk dihitung prioritasnya:',
+              'Perhitungan prioritas tidak dapat dijalankan karena persyaratan data berikut belum terpenuhi:',
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 10),
@@ -805,98 +596,6 @@ class _NoActiveRuleCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _MembershipRow extends StatelessWidget {
-  const _MembershipRow({
-    required this.title,
-    required this.mem,
-  });
-
-  final String title;
-  final VariableMembership mem;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Expanded(
-              child: _DegreePill(label: 'Rendah', value: mem.low),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _DegreePill(label: 'Sedang', value: mem.medium),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _DegreePill(label: 'Tinggi', value: mem.high),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _DegreePill extends StatelessWidget {
-  const _DegreePill({required this.label, required this.value});
-
-  final String label;
-  final double value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final active = value > 0;
-    final pct = (value * 100).round();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-      decoration: BoxDecoration(
-        color: active
-            ? theme.colorScheme.primary.withValues(alpha: 0.10)
-            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: active
-              ? theme.colorScheme.primary.withValues(alpha: 0.30)
-              : Colors.transparent,
-        ),
-      ),
-      child: Column(
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          Text(
-            '$pct%',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: active ? FontWeight.w800 : FontWeight.w500,
-              color: active
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          Text(
-            'μ = ${AppFormatters.formatMembership(value)}',
-            style: TextStyle(
-              fontSize: 10,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
       ),
     );
   }
