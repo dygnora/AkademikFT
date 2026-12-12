@@ -264,20 +264,18 @@ class TsukamotoAuditScreen extends StatelessWidget {
                 title: 'Hasil Akhir',
                 subtitle:
                     'Skor prioritas akhir Z* dipetakan ke kategori berdasarkan ambang batas pada konfigurasi aktif.',
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 10,
+                  runSpacing: 8,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Z* = ${AppFormatters.formatScore(result.finalScore)} / 100',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: theme.colorScheme.primary,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      'Z* = ${AppFormatters.formatScore(result.finalScore)} / 100',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: theme.colorScheme.primary,
+                      ),
                     ),
                     if (result.priorityCategory != null)
                       StatusBadge(

@@ -6,27 +6,45 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const engine = TsukamotoEngine();
 
-  test('MentoringGuidanceHelper produces factual, non-judgmental guidance for high priority', () {
-    final result = engine.evaluate(
-      const FuzzyInput(gpa: 1.90, attendance: 55.0, selfEfficacy: 1.80),
+  test('distinguishes deep-low (0-15) from border-low (15-35) guidance', () {
+    final deepLow = engine.evaluate(
+      const FuzzyInput(gpa: 3.90, attendance: 98.0, selfEfficacy: 3.90),
     );
-    final guidance = MentoringGuidanceHelper.build(result);
+    final borderLow = engine.evaluate(
+      const FuzzyInput(gpa: 3.84, attendance: 97.5, selfEfficacy: 3.13),
+    );
 
-    expect(guidance.headline, contains('Prioritas Tinggi'));
-    expect(guidance.contributingFactors.length, 3);
-    expect(guidance.followUpSuggestions, isNotEmpty);
-    expect(guidance.interpretation, contains('IPK'));
-    expect(guidance.interpretation, contains('kehadiran'));
+    final gDeep = MentoringGuidanceHelper.build(deepLow);
+    final gBorder = MentoringGuidanceHelper.build(borderLow);
+
+    expect(gDeep.subBandLabel, contains('0–15'));
+    expect(gBorder.subBandLabel, contains('15–35'));
+    expect(gDeep.followUpSuggestions.first, isNot(gBorder.followUpSuggestions.first));
   });
 
-  test('MentoringGuidanceHelper produces stable guidance for low priority', () {
-    final result = engine.evaluate(
-      const FuzzyInput(gpa: 3.84, attendance: 97.5, selfEfficacy: 3.45),
+  test('distinguishes urgent-high (65-82) from intensive-high (82-100) guidance', () {
+    final intensiveHigh = engine.evaluate(
+      const FuzzyInput(gpa: 1.50, attendance: 45.0, selfEfficacy: 1.25),
     );
-    final guidance = MentoringGuidanceHelper.build(result);
+    final urgentHigh = engine.evaluate(
+      const FuzzyInput(gpa: 2.20, attendance: 60.0, selfEfficacy: 2.20),
+    );
 
-    expect(guidance.headline, contains('Stabil'));
-    expect(guidance.contributingFactors.length, 3);
-    expect(guidance.followUpSuggestions.length, 1);
+    final gIntensive = MentoringGuidanceHelper.build(intensiveHigh);
+    final gUrgent = MentoringGuidanceHelper.build(
+      urgentHigh,
+      dimensionScores: const {
+        'Interaksi Lingkungan Kampus': 3.2,
+        'Keseimbangan Kuliah & Pribadi': 2.2,
+      },
+    );
+
+    expect(gIntensive.subBandLabel, contains('82–100'));
+    expect(gUrgent.subBandLabel, contains('65–82'));
+    expect(
+      gUrgent.contributingFactors.any((f) => f.contains('Keseimbangan Kuliah & Pribadi')),
+      isTrue,
+    );
+    expect(gIntensive.followUpSuggestions.first, isNot(gUrgent.followUpSuggestions.first));
   });
 }

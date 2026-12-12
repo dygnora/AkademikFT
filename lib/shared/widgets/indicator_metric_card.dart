@@ -36,10 +36,11 @@ class IndicatorMetricCard extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
-            StatusBadge(label: statusLabel, color: statusColor),
             const SizedBox(width: 8),
             Text(
               valueText,
@@ -62,12 +63,20 @@ class IndicatorMetricCard extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 5),
-        Text(
-          contextText,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+        const SizedBox(height: 8),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            StatusBadge(label: statusLabel, color: statusColor),
+            Text(
+              contextText,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ],
     );

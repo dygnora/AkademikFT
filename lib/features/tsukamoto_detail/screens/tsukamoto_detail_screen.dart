@@ -92,7 +92,12 @@ class TsukamotoDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 _InterpretationAndGuidanceCard(
-                  guidance: MentoringGuidanceHelper.build(result),
+                  guidance: MentoringGuidanceHelper.build(
+                    result,
+                    dimensionScores: isPublicStudentView
+                        ? const {}
+                        : candidate.dimensionScores,
+                  ),
                   isPublicStudentView: isPublicStudentView,
                 ),
                 if (!isPublicStudentView) ...[
@@ -458,6 +463,22 @@ class _InterpretationAndGuidanceCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                StatusBadge(
+                  label: guidance.subBandLabel,
+                  color: theme.colorScheme.primary,
+                ),
+                if (!isPublicStudentView)
+                  StatusBadge(
+                    label: guidance.urgencyFrame,
+                    color: theme.colorScheme.secondary,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
             Text(
               guidance.interpretation,
               style: theme.textTheme.bodyMedium,
@@ -516,6 +537,33 @@ class _InterpretationAndGuidanceCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (!isPublicStudentView &&
+                guidance.literatureBasis.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(
+                  'Dasar Rujukan Akademik',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                children: guidance.literatureBasis
+                    .map(
+                      (ref) => Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          '• $ref',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
           ],
         ),
       ),
