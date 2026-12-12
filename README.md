@@ -32,17 +32,20 @@
 
 4. **Mesin Perhitungan Fuzzy Tsukamoto (Transparan & Modular)**
    - Terpisah di layer pure Dart (`lib/domain/fuzzy/`) tanpa ketergantungan pada widget Flutter maupun query Supabase:
-     - **Tahap 1 — Fuzzifikasi**: menghitung derajat keanggotaan $\mu(x) \in [0, 1]$ untuk himpunan **Rendah**, **Sedang**, dan **Tinggi** pada tiap variabel input (`LeftShoulderMF`, `RightShoulderMF`, `TriangularMF`, `TrapezoidalMF`).
-     - **Tahap 2 — Inferensi (27 Aturan IF–THEN)**: mengevaluasi seluruh kombinasi $3 \times 3 \times 3 = 27$ aturan menggunakan operator `AND` ($\min$), lalu menghitung nilai crisp $z_i$ dari **2 himpunan konsekuen monoton** pada domain `0–100`:
-       - **Prioritas Rendah** (`MonotonicDecreasingMF`): $z_i = 100 - \alpha_i \cdot 100$
-       - **Prioritas Tinggi** (`MonotonicIncreasingMF`): $z_i = 0 + \alpha_i \cdot 100$
+     - **Tahap 1 — Fuzzifikasi**: menghitung derajat keanggotaan $\mu(x) \in [0, 1]$ untuk himpunan **Rendah**, **Sedang**, dan **Tinggi** pada tiap variabel input (`LeftShoulderMF`, `RightShoulderMF`, `TriangularMF`, `TrapezoidalMF`) dengan **overlap konsisten 10%** dari rentang skala masing-masing variabel.
+     - **Tahap 2 — Inferensi (27 Aturan IF–THEN)**: mengevaluasi seluruh kombinasi $3 \times 3 \times 3 = 27$ aturan menggunakan operator `AND` ($\min$), lalu menghitung nilai crisp $z_i$ dari **2 himpunan konsekuen monoton** yang dipartisi pada domain `0–100`:
+       - **Prioritas Rendah** (`MonotonicDecreasingMF`, domain `0–50`): $z_i = 50 - \alpha_i \cdot 50$
+       - **Prioritas Tinggi** (`MonotonicIncreasingMF`, domain `50–100`): $z_i = 50 + \alpha_i \cdot 50$
      - **Tahap 3 — Defuzzifikasi**: menghitung skor akhir prioritas menggunakan rata-rata terbobot:
        $$Z^* = \frac{\sum_{i=1}^{27} \alpha_i \cdot z_i}{\sum_{i=1}^{27} \alpha_i}$$
        dilengkapi penjagaan eksplisit bila $\sum \alpha_i = 0$ (`TsukamotoStatus.noActiveRules`, mengembalikan `finalScore = null` tanpa menghasilkan `NaN`, `Infinity`, atau angka `0` diam-diam).
      - **Klasifikasi Output**: memetakan $Z^*$ (`0–100`) ke kategori **Rendah**, **Sedang**, atau **Tinggi** berdasarkan ambang di `TsukamotoConfig`.
 
-5. **Halaman Detail Perhitungan, Audit Konfigurasi, & Riwayat Lokal**
-   - **Detail Perhitungan Tsukamoto**: menampilkan skor $Z^*$, kategori prioritas, rincian 4 dimensi TIASS, seluruh nilai $\mu$, daftar aturan aktif ($\alpha_i > 0$) beserta $\alpha_i$, $z_i$, $\alpha_i \cdot z_i$, dan rincian pembilang/penyebut defuzzifikasi.
+5. **Tampilan Ramah Dosen PA, Audit Konfigurasi, & Riwayat Lokal**
+   - **Ringkasan Pendampingan (`TsukamotoDetailScreen`)**:
+     - Menampilkan kartu kesimpulan utama (*Prioritas Tinggi / Sedang / Rendah*), *progress bar* skor, saran tindakan, dan ringkasan faktor penyebab dalam bahasa sehari-hari.
+     - Menampilkan 3 kartu indikator (**IPK**, **Kehadiran**, **Keyakinan Diri Akademik**) dengan *progress bar* dan badge status, sementara rincian 4 dimensi TIASS dan audit matematis Fuzzy Tsukamoto (*Fuzzifikasi* `%` + $\mu$, *Inferensi* $\alpha_i$ & $z_i$, serta *Defuzzifikasi* **Langkah A–C**) ditempatkan dalam panel lipat (*collapsible*).
+   - **Dashboard Responsif**: mengurutkan responden berdasarkan skor prioritas tertinggi di atas, menggunakan `SliverList.builder` dengan tata letak **2 kolom** di layar lebar dan `AppBar` ringkas di ponsel.
    - **Parameter & Aturan Tsukamoto**: tampilan audit baca-saja untuk memeriksa batas fungsi keanggotaan, kurva konsekuen monoton, ambang kategori, dan 27 aturan IF–THEN.
    - **Riwayat Analisis Lokal**: menyimpan snapshot hasil analisis (`respondent_id`, timestamp, nilai input, skor dimensi, $Z^*$, versi konfigurasi) secara lokal via `SharedPreferences` selama fase pengembangan awal.
 
@@ -54,12 +57,18 @@
 - **State Management**: `flutter_riverpod` (`^3.5.0`)
 - **Backend & Database**: `supabase_flutter` (`^2.18.4`) — Supabase Auth + PostgreSQL + RLS + RPC
 - **Local Storage & Formatting**: `shared_preferences` (`^2.5.6`), `intl` (`^0.20.3`)
+- **Launcher Icon**: `flutter_launcher_icons` (`^0.14.4`, `assets/icon/app_icon.png`)
 
 ---
 
 ## Struktur Proyek
 
 ```text
+.vscode/
+└── launch.json                           # Konfigurasi Run/Debug Chrome dengan .env
+assets/
+└── icon/
+    └── app_icon.png                      # Ikon aplikasi Android
 supabase/
 └── rpc_student_nim_lookup.sql            # RPC SECURITY DEFINER pencarian 1 NIM (tanpa login)
 lib/
@@ -105,7 +114,7 @@ lib/
     └── history/                          # Daftar riwayat analisis lokal
 test/
 ├── domain/fuzzy/
-│   └── tsukamoto_engine_test.dart        # 13 unit test kurva, monoton, 27 aturan, Z*, edge cases
+│   └── tsukamoto_engine_test.dart        # 14 unit test kurva, monoton, 27 aturan, Z*, edge cases
 ├── repositories/
 │   └── self_efficacy_test.dart           # 2 unit test skor TIASS, reverse scoring, & dimensi
 └── widget_test.dart                      # 1 widget smoke test konfigurasi Supabase
@@ -138,13 +147,14 @@ SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
 flutter pub get
 flutter run --dart-define-from-file=.env
 ```
+Untuk menjalankan di **Chrome** dari terminal gunakan `flutter run -d chrome --dart-define-from-file=.env`, atau langsung pilih konfigurasi **AkademikFT (Chrome)** di IDE ([.vscode/launch.json](file:///c:/Users/DD/Documents/Projects/AplikasiMobile/akademikft/.vscode/launch.json)).
 
 ### 3. Analisis Kode & Pengujian
 ```bash
 flutter analyze
 flutter test
 ```
-Seluruh **16 unit & widget test** mencakup kurva keanggotaan, inversi monoton $z_i$, 27 aturan, defuzzifikasi $Z^*$, kasus tepi ($\sum \alpha_i = 0$ dan batas domain), kalkulasi Self-Efficacy (`is_reverse_scored` & skor dimensi), serta smoke test konfigurasi.
+Seluruh **17 unit & widget test** mencakup kurva keanggotaan, inversi monoton $z_i$, 27 aturan, defuzzifikasi $Z^*$, kasus tepi ($\sum \alpha_i = 0$ dan batas domain), kalkulasi Self-Efficacy (`is_reverse_scored` & skor dimensi), serta smoke test konfigurasi.
 
 ### 4. Build APK Release
 ```bash
