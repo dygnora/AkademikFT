@@ -16,12 +16,11 @@
      - Didukung fungsi PostgreSQL `SECURITY DEFINER` (`public.lookup_student_tsukamoto_by_nim`) agar aman melewati Row Level Security (RLS) tanpa membuka akses `SELECT` publik ke tabel `respondents`.
    - **Masuk Dosen PA / Admin (Opsional via Supabase Auth)**:
      - Halaman login beranimasi bertema **Sapphire-Cobalt Blue & Warm Amber** dengan judul **Masuk Dosen PA / Admin** (tanpa registrasi publik).
-     - Membuka **Dashboard** penuh untuk meninjau seluruh responden, statistik, filter, riwayat lokal, serta halaman audit parameter dan 27 aturan.
+     - Membuka **MainShellScreen** dengan navigasi **3 Tab (`NavigationBar`)**: **Prioritas** (Dashboard monitoring), **Riwayat** (catatan lokal), dan **Pengaturan** (profil, tema, referensi pertanyaan TIASS, dasar rujukan akademik, serta konfigurasi & 27 aturan).
 
-2. **Dashboard Dosen PA / Admin**
-   - Header **AkademikFT** dengan toggle **Mode Terang (Day) & Mode Gelap (Night)** yang tersimpan di `shared_preferences`.
-   - Ringkasan statistik real-time: **Total**, **Siap Hitung**, **Belum Lengkap**, **Riwayat**, serta sebaran kategori (**Prioritas Tinggi / Sedang / Rendah**).
-   - Pencarian berdasarkan **Nama**, **NIM**, atau **Kode Responden**, dilengkapi filter **Program Studi** dan chip filter status/prioritas.
+2. **Dashboard Dosen PA / Admin (`DashboardView`)**
+   - Grid ringkasan 2×2 (**Total Dimonitor**, **Prioritas Tinggi**, **Prioritas Sedang**, **Prioritas Rendah**) dilengkapi *segmented bar* proporsi distribusi prioritas (`PriorityDistributionBar`).
+   - Urutan otomatis berdasarkan skor prioritas tertinggi di atas, pencarian **Nama / NIM**, filter **Program Studi**, dan chip filter status/kategori.
 
 3. **Validasi Ketat Kelengkapan Data**
    - Sebelum menjalankan perhitungan Fuzzy Tsukamoto, sistem memvalidasi 3 variabel input:
@@ -41,13 +40,14 @@
        dilengkapi penjagaan eksplisit bila $\sum \alpha_i = 0$ (`TsukamotoStatus.noActiveRules`, mengembalikan `finalScore = null` tanpa menghasilkan `NaN`, `Infinity`, atau angka `0` diam-diam).
      - **Klasifikasi Output**: memetakan $Z^*$ (`0–100`) ke kategori **Rendah**, **Sedang**, atau **Tinggi** berdasarkan ambang di `TsukamotoConfig`.
 
-5. **Tampilan Ramah Dosen PA, Audit Konfigurasi, & Riwayat Lokal**
-   - **Ringkasan Pendampingan (`TsukamotoDetailScreen`)**:
-     - Menampilkan kartu kesimpulan utama (*Prioritas Tinggi / Sedang / Rendah*), *progress bar* skor, saran tindakan, dan ringkasan faktor penyebab dalam bahasa sehari-hari.
-     - Menampilkan 3 kartu indikator (**IPK**, **Kehadiran**, **Keyakinan Diri Akademik**) dengan *progress bar* dan badge status, sementara rincian 4 dimensi TIASS dan audit matematis Fuzzy Tsukamoto (*Fuzzifikasi* `%` + $\mu$, *Inferensi* $\alpha_i$ & $z_i$, serta *Defuzzifikasi* **Langkah A–C**) ditempatkan dalam panel lipat (*collapsible*).
-   - **Dashboard Responsif**: mengurutkan responden berdasarkan skor prioritas tertinggi di atas, menggunakan `SliverList.builder` dengan tata letak **2 kolom** di layar lebar dan `AppBar` ringkas di ponsel.
-   - **Parameter & Aturan Tsukamoto**: tampilan audit baca-saja untuk memeriksa batas fungsi keanggotaan, kurva konsekuen monoton, ambang kategori, dan 27 aturan IF–THEN.
-   - **Riwayat Analisis Lokal**: menyimpan snapshot hasil analisis (`respondent_id`, timestamp, nilai input, skor dimensi, $Z^*$, versi konfigurasi) secara lokal via `SharedPreferences` selama fase pengembangan awal.
+5. **Detail Pendampingan, Audit Terpisah, Pengaturan Lanjutan, & Riwayat Lokal**
+   - **Detail Pendampingan (`TsukamotoDetailScreen`)**:
+     - Menampilkan identitas mahasiswa, skor & kategori prioritas dengan *progress bar*, 3 indikator akademik (`IndicatorMetricCard`) dengan konteks skala yang jelas, interpretasi faktual berbasis data aktual, serta saran tindak lanjut yang komunikatif.
+     - **6 Sub-Rentang Saran Tindakan (`MentoringGuidanceHelper`)**: membedakan intensitas arahan pada tiap rentang skor (`0–15`, `15–35`, `35–50`, `50–65`, `65–82`, `82–100`), disesuaikan untuk sistem kurikulum paket (tanpa pilihan KRS/SKS) dengan sapaan langsung (**"Anda"**) untuk tampilan mahasiswa dan praktis untuk Dosen PA.
+     - Pada tampilan pencarian NIM publik (`isPublicStudentView`), rincian 4 dimensi TIASS dan halaman audit riset disembunyikan.
+   - **Audit Perhitungan Tsukamoto (`TsukamotoAuditScreen`)**: halaman terpisah khusus PA/Admin berisi 7 bagian terstruktur (*Data Input*, *Fuzzifikasi*, *Nilai Keanggotaan* `%` + $\mu$, *Evaluasi 27 Aturan*, *$\alpha$-Predikat & $z_i$*, *Defuzzifikasi Langkah A–C*, dan *Hasil Akhir $Z^*$*).
+   - **Pengaturan & Referensi Lanjutan (`SettingsScreen`)**: memuat profil staf, toggle Day/Night, **Konfigurasi Model & 27 Aturan** (`TsukamotoConfigScreen`), **Referensi Pertanyaan Self-Efficacy** (`InstrumentReferenceScreen` langsung dari Supabase), serta **Dasar Rujukan Akademik**.
+   - **Riwayat Analisis Lokal (`HistoryView`)**: menyimpan snapshot hasil analisis (`respondent_id`, timestamp, nilai input, skor dimensi, $Z^*$, versi konfigurasi) secara lokal via `SharedPreferences`.
 
 ---
 
@@ -86,11 +86,13 @@ lib/
 │   └── validators/
 │       └── app_validators.dart           # Validator email & kata sandi
 ├── domain/
-│   └── fuzzy/                            # PURE DART (bebas Flutter/Supabase)
-│       ├── fuzzy_models.dart             # FuzzyInput, VariableMembership, Rule, TsukamotoResult
-│       ├── membership_function.dart      # Kurva input & MonotonicConsequentMF
-│       ├── tsukamoto_config.dart         # Parameter kurva, ambang kategori, & 27 aturan
-│       └── tsukamoto_engine.dart         # Mesin evaluasi Fuzzifikasi -> Inferensi -> Defuzzifikasi
+│   ├── fuzzy/                            # PURE DART (bebas Flutter/Supabase)
+│   │   ├── fuzzy_models.dart             # FuzzyInput, VariableMembership, Rule, TsukamotoResult
+│   │   ├── membership_function.dart      # Kurva input & MonotonicConsequentMF
+│   │   ├── tsukamoto_config.dart         # Parameter kurva, ambang kategori, & 27 aturan
+│   │   └── tsukamoto_engine.dart         # Mesin evaluasi Fuzzifikasi -> Inferensi -> Defuzzifikasi
+│   └── guidance/
+│       └── mentoring_guidance_helper.dart# Interpretasi faktual & 6 sub-rentang saran PA/Mahasiswa
 ├── models/
 │   ├── user_profile.dart                 # Profil staf (`public.profiles`)
 │   ├── respondent_analysis_candidate.dart# Data gabungan responden + daftar isu kelayakan
@@ -99,22 +101,29 @@ lib/
 │   ├── supabase_service.dart             # Inisialisasi & provider SupabaseClient
 │   └── auth_service.dart                 # Autentikasi Supabase & lookup profil
 ├── repositories/
-│   ├── academic_data_repository.dart     # Fetch v_respondent_research_data, RPC NIM, & skor TIASS
+│   ├── academic_data_repository.dart     # Fetch data responden, RPC NIM, skor TIASS, & instrumen
 │   └── analysis_history_repository.dart  # Persistensi riwayat analisis lokal (SharedPreferences)
 ├── shared/
 │   └── widgets/
 │       ├── empty_state_view.dart         # Kartu tampilan kosong
+│       ├── indicator_metric_card.dart    # Kartu indikator akademik dengan skala & status
+│       ├── priority_distribution_bar.dart# Segmented bar proporsi Tinggi/Sedang/Rendah
 │       └── status_badge.dart             # Badge status semantik
 └── features/
     ├── student_lookup/                   # Layar default cek prioritas mahasiswa via NIM
     ├── auth/                             # LoginScreen beranimasi (Dosen PA / Admin) & controller
-    ├── dashboard/                        # Dashboard daftar responden, statistik, & filter
-    ├── tsukamoto_detail/                 # Rincian transparan μ, aturan aktif, z_i, & Z*
-    ├── tsukamoto_config/                 # Halaman audit parameter & 27 aturan Tsukamoto
-    └── history/                          # Daftar riwayat analisis lokal
+    ├── shell/                            # MainShellScreen (NavigationBar 3 tab)
+    ├── dashboard/                        # DashboardView ringkasan 2x2, bar distribusi, & filter
+    ├── tsukamoto_detail/                 # Detail pendampingan & TsukamotoAuditScreen (7 tahap)
+    ├── tsukamoto_config/                 # Halaman konfigurasi parameter & 27 aturan Tsukamoto
+    ├── settings/                         # SettingsScreen & InstrumentReferenceScreen (TIASS)
+    └── history/                          # HistoryView daftar riwayat analisis lokal
 test/
-├── domain/fuzzy/
-│   └── tsukamoto_engine_test.dart        # 14 unit test kurva, monoton, 27 aturan, Z*, edge cases
+├── domain/
+│   ├── fuzzy/
+│   │   └── tsukamoto_engine_test.dart    # 14 unit test kurva, monoton, 27 aturan, Z*, edge cases
+│   └── guidance/
+│       └── mentoring_guidance_helper_test.dart # 3 unit test sub-rentang & gaya bahasa
 ├── repositories/
 │   └── self_efficacy_test.dart           # 2 unit test skor TIASS, reverse scoring, & dimensi
 └── widget_test.dart                      # 1 widget smoke test konfigurasi Supabase
@@ -154,7 +163,7 @@ Untuk menjalankan di **Chrome** dari terminal gunakan `flutter run -d chrome --d
 flutter analyze
 flutter test
 ```
-Seluruh **17 unit & widget test** mencakup kurva keanggotaan, inversi monoton $z_i$, 27 aturan, defuzzifikasi $Z^*$, kasus tepi ($\sum \alpha_i = 0$ dan batas domain), kalkulasi Self-Efficacy (`is_reverse_scored` & skor dimensi), serta smoke test konfigurasi.
+Seluruh **20 unit & widget test** mencakup kurva keanggotaan, inversi monoton $z_i$, 27 aturan, defuzzifikasi $Z^*$, kasus tepi ($\sum \alpha_i = 0$ dan batas domain), saran pendampingan 6 sub-rentang, kalkulasi Self-Efficacy (`is_reverse_scored` & skor dimensi), serta smoke test konfigurasi.
 
 ### 4. Build APK Release
 ```bash
