@@ -6,6 +6,7 @@ import '../../../domain/fuzzy/tsukamoto_config.dart';
 import '../../../services/auth_service.dart';
 import '../../../shared/widgets/status_badge.dart';
 import '../../tsukamoto_config/screens/tsukamoto_config_screen.dart';
+import 'instrument_reference_screen.dart';
 
 /// Settings and advanced algorithm configuration entry point for PA / Admin users.
 class SettingsScreen extends ConsumerWidget {
@@ -136,6 +137,67 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                   );
                 },
+              ),
+            ),
+            const SizedBox(height: 10),
+            Card(
+              child: ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.quiz_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                title: const Text('Referensi Pertanyaan Self-Efficacy'),
+                subtitle: const Text(
+                  'Daftar butir kuesioner, dimensi, dan skala skor dari Supabase',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const InstrumentReferenceScreen(),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+            Card(
+              child: ExpansionTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.secondary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    Icons.menu_book_outlined,
+                    color: theme.colorScheme.secondary,
+                  ),
+                ),
+                title: const Text('Dasar Rujukan Akademik'),
+                subtitle: const Text(
+                  'Landasan literatur rekomendasi pendampingan & indikator',
+                ),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                children: [
+                  const Divider(),
+                  const SizedBox(height: 6),
+                  Text(
+                    '• Model Intervensi Bertingkat / Early Warning System (MTSS/EWS & NACADA): membedakan dukungan preventif (Tier 1), bimbingan terarah (Tier 2), hingga pendampingan intensif lintas unit (Tier 3).\n\n'
+                    '• Social Cognitive Theory (Bandura) & TIASS (Darmayanti et al., 2024): efikasi diri akademik memengaruhi ketekunan belajar dan dapat ditingkatkan lewat pengalaman keberhasilan bertahap, teladan sebaya, serta umpan balik konstruktif.\n\n'
+                    '• Literatur Kehadiran & Retensi Mahasiswa: penurunan kehadiran merupakan indikator dini (early flag) keterlibatan belajar sebelum nilai akhir semester turun.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 24),

@@ -1,8 +1,7 @@
 import '../fuzzy/fuzzy_models.dart';
 
-/// Structured, non-judgmental interpretation and tiered follow-up guidance
-/// for Academic Advisors (PA), grounded in actual student indicators and
-/// academic advising / self-efficacy literature.
+/// Structured, natural, and supportive interpretation and follow-up guidance
+/// grounded strictly in observed academic indicators and Fuzzy Tsukamoto results.
 class MentoringGuidance {
   const MentoringGuidance({
     required this.subBandLabel,
@@ -29,6 +28,7 @@ class MentoringGuidanceHelper {
   static MentoringGuidance build(
     TsukamotoResult result, {
     Map<String, double> dimensionScores = const {},
+    bool isStudentAudience = false,
   }) {
     final score = result.finalScore ?? 0.0;
     final gpa = result.input.gpa;
@@ -40,12 +40,11 @@ class MentoringGuidanceHelper {
     final effLevel = _dominantLevel(result.selfEfficacyMembership);
 
     final factors = <String>[
-      'IPK (${gpa.toStringAsFixed(2)}): kecenderungan ${gpaLevel.label}.',
-      'Kehadiran (${att.toStringAsFixed(1)}%): kecenderungan ${attLevel.label}.',
-      'Academic Self-Efficacy (${eff.toStringAsFixed(2)}): kecenderungan ${effLevel.label}.',
+      'IPK (${gpa.toStringAsFixed(2)}): berada pada kategori ${gpaLevel.label}.',
+      'Kehadiran (${att.toStringAsFixed(1)}%): berada pada kategori ${attLevel.label}.',
+      'Keyakinan Diri Belajar (${eff.toStringAsFixed(2)}): berada pada kategori ${effLevel.label}.',
     ];
 
-    // Identify lowest TIASS dimension factually if provided (PA/Admin view).
     String? lowestDimension;
     double? lowestDimScore;
     if (dimensionScores.isNotEmpty) {
@@ -55,9 +54,11 @@ class MentoringGuidanceHelper {
           lowestDimension = entry.key;
         }
       }
-      if (lowestDimension != null && lowestDimScore != null && lowestDimScore < 3.0) {
+      if (lowestDimension != null &&
+          lowestDimScore != null &&
+          lowestDimScore < 3.0) {
         factors.add(
-          'Dimensi keyakinan diri terendah berada pada "$lowestDimension" (${lowestDimScore.toStringAsFixed(2)}).',
+          'Aspek kuesioner terendah ada pada "$lowestDimension" (${lowestDimScore.toStringAsFixed(2)}).',
         );
       }
     }
@@ -71,6 +72,7 @@ class MentoringGuidanceHelper {
       gpa: gpa,
       att: att,
       eff: eff,
+      isStudentAudience: isStudentAudience,
     );
 
     final suggestions = _buildFollowUpSuggestions(
@@ -82,10 +84,10 @@ class MentoringGuidanceHelper {
       attLevel: attLevel,
       effLevel: effLevel,
       lowestDimension: lowestDimension,
+      isStudentAudience: isStudentAudience,
     );
 
     final literature = _buildLiteratureBasis(
-      band: band,
       effLevel: effLevel,
       attLevel: attLevel,
     );
@@ -106,7 +108,7 @@ class MentoringGuidanceHelper {
       return const _ScoreSubBand(
         tier: _Tier.lowDeep,
         label: 'Sangat Stabil (0–15)',
-        urgencyFrame: 'Tier 1 • Pemantauan Rutin & Pengayaan',
+        urgencyFrame: 'Pemantauan Rutin & Pengayaan',
         headline: 'Kondisi Akademik Sangat Stabil',
       );
     }
@@ -114,7 +116,7 @@ class MentoringGuidanceHelper {
       return const _ScoreSubBand(
         tier: _Tier.lowBorder,
         label: 'Stabil dengan Catatan Ringan (15–35)',
-        urgencyFrame: 'Tier 1 • Check-in Preventif',
+        urgencyFrame: 'Check-in Preventif',
         headline: 'Kondisi Baik dengan Ruang Penguatan Ringan',
       );
     }
@@ -122,7 +124,7 @@ class MentoringGuidanceHelper {
       return const _ScoreSubBand(
         tier: _Tier.mediumEarly,
         label: 'Transisi Awal (35–50)',
-        urgencyFrame: 'Tier 2 Awal • Bimbingan Terarah',
+        urgencyFrame: 'Bimbingan Terarah',
         headline: 'Perlu Pemantauan Terarah',
       );
     }
@@ -130,7 +132,7 @@ class MentoringGuidanceHelper {
       return const _ScoreSubBand(
         tier: _Tier.mediumActive,
         label: 'Perlu Perhatian Aktif (50–65)',
-        urgencyFrame: 'Tier 2 • Rencana Aksi Terukur',
+        urgencyFrame: 'Rencana Belajar Terukur',
         headline: 'Perlu Perhatian Aktif Berkala',
       );
     }
@@ -138,14 +140,14 @@ class MentoringGuidanceHelper {
       return const _ScoreSubBand(
         tier: _Tier.highUrgent,
         label: 'Prioritas Segera (65–82)',
-        urgencyFrame: 'Tier 2–3 • Penjangkauan Proaktif PA',
+        urgencyFrame: 'Konsultasi Proaktif PA',
         headline: 'Perlu Pendampingan Prioritas Segera',
       );
     }
     return const _ScoreSubBand(
       tier: _Tier.highIntensive,
       label: 'Prioritas Intensif (82–100)',
-      urgencyFrame: 'Tier 3 • Pendampingan Intensif & Kolaboratif',
+      urgencyFrame: 'Pendampingan Intensif Berkala',
       headline: 'Perlu Pendampingan Intensif',
     );
   }
@@ -159,7 +161,7 @@ class MentoringGuidanceHelper {
     if (gpaLevel == FuzzyLevel.low) {
       areas.add('capaian IPK');
     } else if (gpaLevel == FuzzyLevel.medium) {
-      areas.add('stabilitas IPK');
+      areas.add('kestabilan IPK');
     }
     if (attLevel == FuzzyLevel.low) {
       areas.add('tingkat kehadiran');
@@ -167,9 +169,9 @@ class MentoringGuidanceHelper {
       areas.add('konsistensi kehadiran');
     }
     if (effLevel == FuzzyLevel.low) {
-      areas.add('keyakinan diri akademik');
+      areas.add('keyakinan diri belajar');
     } else if (effLevel == FuzzyLevel.medium) {
-      areas.add('penguatan keyakinan diri akademik');
+      areas.add('penguatan keyakinan diri belajar');
     }
     return areas;
   }
@@ -181,22 +183,43 @@ class MentoringGuidanceHelper {
     required double gpa,
     required double att,
     required double eff,
+    required bool isStudentAudience,
   }) {
     final areasText = attentionAreas.join(', ');
+    final scoreText = score.toStringAsFixed(2);
+
+    if (isStudentAudience) {
+      return switch (band.tier) {
+        _Tier.lowDeep =>
+          'Dengan skor $scoreText, capaian IPK (${gpa.toStringAsFixed(2)}), kehadiran (${att.toStringAsFixed(1)}%), dan keyakinan diri belajar Anda (${eff.toStringAsFixed(2)}) berada dalam kondisi sangat baik.',
+        _Tier.lowBorder => attentionAreas.isNotEmpty
+            ? 'Skor Anda ($scoreText) masih termasuk prioritas rendah, namun ada bagian yang mulai perlu dijaga pada $areasText agar tidak menurun di semester berikutnya.'
+            : 'Skor Anda ($scoreText) berada pada prioritas rendah dengan kondisi belajar yang cukup stabil.',
+        _Tier.mediumEarly =>
+          'Skor Anda ($scoreText) mulai memasuki kategori sedang${attentionAreas.isNotEmpty ? ', terutama pada $areasText' : ''}. Ini waktu yang tepat untuk berdiskusi ringan dengan dosen PA sebelum kendala berkembang.',
+        _Tier.mediumActive =>
+          'Skor Anda ($scoreText) menunjukkan bahwa Anda perlu memperhatikan $areasText secara lebih aktif agar perkembangan studi tetap terjaga.',
+        _Tier.highUrgent =>
+          'Hasil evaluasi (skor $scoreText) menunjukkan bahwa Anda perlu mendapatkan perhatian dan pendampingan lebih lanjut dari dosen PA${attentionAreas.isNotEmpty ? ', terutama terkait $areasText' : ''}.',
+        _Tier.highIntensive =>
+          'Hasil evaluasi (skor $scoreText) menunjukkan bahwa Anda sangat disarankan mengikuti pendampingan akademik secara lebih rutin bersama dosen PA${attentionAreas.isNotEmpty ? ' terkait $areasText' : ''}.',
+      };
+    }
+
     return switch (band.tier) {
       _Tier.lowDeep =>
-        'Dengan skor ${score.toStringAsFixed(2)}, ketiga indikator (IPK ${gpa.toStringAsFixed(2)}, Kehadiran ${att.toStringAsFixed(1)}%, Self-Efficacy ${eff.toStringAsFixed(2)}) berada pada kondisi sangat baik dan seimbang. Tidak ada sinyal risiko mendesak.',
+        'Dengan skor $scoreText, IPK (${gpa.toStringAsFixed(2)}), kehadiran (${att.toStringAsFixed(1)}%), dan keyakinan diri belajar mahasiswa (${eff.toStringAsFixed(2)}) berada dalam kondisi sangat baik.',
       _Tier.lowBorder => attentionAreas.isNotEmpty
-          ? 'Skor ${score.toStringAsFixed(2)} masih tergolong prioritas rendah, namun mulai menyentuh area transisi pada $areasText. Pendekatan preventif ringan membantu menjaga performa tidak menurun.'
-          : 'Skor ${score.toStringAsFixed(2)} berada pada kategori rendah dengan kondisi relatif stabil dan layak dipantau saat perwalian reguler.',
+          ? 'Skor $scoreText masih berada pada prioritas rendah, namun mulai menyentuh area transisi pada $areasText. Obrolan singkat saat bimbingan rutin dapat membantu menjaga konsistensinya.'
+          : 'Skor $scoreText berada pada prioritas rendah dengan kondisi akademik yang relatif stabil.',
       _Tier.mediumEarly =>
-        'Skor ${score.toStringAsFixed(2)} menunjukkan fase transisi awal ke prioritas sedang${attentionAreas.isNotEmpty ? ', terutama terkait $areasText' : ''}. Diskusi terarah lebih awal efektif mencegah penurunan performa lebih lanjut.',
+        'Skor $scoreText menunjukkan kondisi mulai masuk ke prioritas sedang${attentionAreas.isNotEmpty ? ', terutama pada $areasText' : ''}. Bimbingan ringan lebih awal dapat membantu mahasiswa tetap berada di jalur yang baik.',
       _Tier.mediumActive =>
-        'Skor ${score.toStringAsFixed(2)} berada di paruh atas kategori sedang${attentionAreas.isNotEmpty ? ' karena $areasText berada di area yang perlu diperkuat' : ''}. Mahasiswa membutuhkan rencana tindak lanjut terstruktur bersama Dosen PA.',
+        'Skor $scoreText berada di paruh atas kategori sedang${attentionAreas.isNotEmpty ? ' karena $areasText masih perlu diperkuat' : ''}. Mahasiswa disarankan menyusun target belajar yang jelas bersama dosen PA.',
       _Tier.highUrgent =>
-        'Skor ${score.toStringAsFixed(2)} menandakan prioritas tinggi${attentionAreas.isNotEmpty ? ' yang didorong oleh $areasText' : ''}. Penjangkauan proaktif oleh Dosen PA disarankan sebelum akhir semester.',
+        'Skor $scoreText menunjukkan mahasiswa perlu mendapatkan perhatian dan pendampingan lebih lanjut dari dosen PA${attentionAreas.isNotEmpty ? ', terutama terkait $areasText' : ''}.',
       _Tier.highIntensive =>
-        'Skor ${score.toStringAsFixed(2)} berada pada rentang tertinggi${attentionAreas.isNotEmpty ? ' akibat kombinasi $areasText' : ''}. Diperlukan pendampingan intensif dan terstruktur untuk mengidentifikasi hambatan studi secara menyeluruh.',
+        'Skor $scoreText berada pada prioritas tertinggi${attentionAreas.isNotEmpty ? ' karena kombinasi $areasText' : ''}. Mahasiswa disarankan mengikuti pendampingan secara lebih rutin bersama dosen PA.',
     };
   }
 
@@ -208,74 +231,133 @@ class MentoringGuidanceHelper {
     required FuzzyLevel gpaLevel,
     required FuzzyLevel attLevel,
     required FuzzyLevel effLevel,
-    String? lowestDimension,
+    required String? lowestDimension,
+    required bool isStudentAudience,
   }) {
     final list = <String>[];
 
-    // 1. Sub-band specific primary cadence (Tier 1 / Tier 2 / Tier 3 EWS)
-    switch (band.tier) {
-      case _Tier.lowDeep:
-        list.add(
-          'Apresiasi capaian studi saat perwalian rutin; dorong mahasiswa mengikuti pengayaan seperti asisten praktikum, riset dosen, atau kompetisi akademik.',
-        );
-      case _Tier.lowBorder:
-        list.add(
-          'Lakukan check-in singkat (5–10 menit) saat persetujuan KRS untuk memastikan tidak ada kendala tersembunyi pada mata kuliah semester berikutnya.',
-        );
-      case _Tier.mediumEarly:
-        list.add(
-          'Jadwalkan sesi bimbingan terarah 1-on-1 di awal/pertengahan semester dan evaluasi distribusi beban SKS agar tetap seimbang.',
-        );
-      case _Tier.mediumActive:
-        list.add(
-          'Tetapkan target perbaikan terukur bersama mahasiswa (mis. target nilai UTS/UAS dan kehadiran) serta pertimbangkan rujukan ke peer tutoring atau kelompok belajar.',
-        );
-      case _Tier.highUrgent:
-        list.add(
-          'Lakukan penjangkauan proaktif (hubungi mahasiswa untuk konsultasi tatap muka) guna memetakan mata kuliah bermasalah dan rencana perbaikan studi.',
-        );
-      case _Tier.highIntensive:
-        list.add(
-          'Terapkan pendampingan intensif berkala (tiap 2–3 minggu) dan koordinasikan dengan kaprodi atau layanan konseling kampus bila terdapat hambatan non-akademik yang memengaruhi studi.',
-        );
-    }
+    if (isStudentAudience) {
+      switch (band.tier) {
+        case _Tier.lowDeep:
+          list.add(
+            'Pertahankan ritme belajar Anda saat ini, dan pertimbangkan mengikuti kegiatan pengembangan diri seperti asisten praktikum atau kompetisi akademik.',
+          );
+        case _Tier.lowBorder:
+          list.add(
+            'Tetap ikuti jadwal bimbingan rutin bersama dosen PA dan jaga konsistensi belajar pada mata kuliah semester ini.',
+          );
+        case _Tier.mediumEarly:
+          list.add(
+            'Jadwalkan diskusi ringan dengan dosen PA untuk memetakan mata kuliah yang dirasa cukup menantang.',
+          );
+        case _Tier.mediumActive:
+          list.add(
+            'Buat target belajar mingguan yang lebih terarah bersama dosen PA dan manfaatkan belajar kelompok dengan teman.',
+          );
+        case _Tier.highUrgent:
+          list.add(
+            'Segera hubungi dosen PA Anda untuk berdiskusi mengenai kendala akademik yang sedang dihadapi agar dapat menemukan solusi yang tepat.',
+          );
+        case _Tier.highIntensive:
+          list.add(
+            'Anda disarankan untuk mengikuti pendampingan akademik secara lebih rutin bersama dosen PA (misalnya tiap 2–3 minggu) agar progres belajar terpantau.',
+          );
+      }
 
-    // 2. Indicator-specific evidence-based recommendations
-    if (gpa < 2.75 || gpaLevel != FuzzyLevel.high) {
       if (gpa < 2.50) {
         list.add(
-          'Evaluasi riwayat mata kuliah dengan nilai rendah/mengulang dan pertimbangkan pembatasan atau penataan ulang SKS pada semester berjalan.',
+          'Coba tinjau kembali hasil belajar Anda, identifikasi mata kuliah yang masih perlu ditingkatkan, dan manfaatkan jam konsultasi dosen pengampu.',
         );
       } else if (gpaLevel == FuzzyLevel.medium) {
         list.add(
-          'Tinjau strategi belajar pada mata kuliah inti agar IPK terdorong stabil di atas 3.00.',
+          'Atur kembali jadwal belajar agar waktu belajar pada mata kuliah inti menjadi lebih terarah.',
         );
       }
+
+      if (att < 75.0) {
+        list.add(
+          'Usahakan untuk lebih konsisten menghadiri setiap perkuliahan agar tidak terkendala syarat ujian, dan sampaikan ke dosen PA jika ada kendala jadwal atau kesehatan.',
+        );
+      } else if (att < 85.0 && attLevel != FuzzyLevel.high) {
+        list.add(
+          'Jaga kehadiran Anda tetap di atas 80% agar tetap aman mengikuti seluruh evaluasi perkuliahan.',
+        );
+      }
+
+      if (effLevel == FuzzyLevel.low || eff < 2.50) {
+        list.add(
+          'Coba bagi tugas yang terasa berat menjadi langkah kecil yang lebih mudah diselesaikan, dan jangan ragu berdiskusi dengan teman atau kakak tingkat.',
+        );
+      } else if (effLevel == FuzzyLevel.medium) {
+        list.add(
+          'Terus bangun kebiasaan bertanya saat kelas atau berdiskusi dengan dosen agar rasa percaya diri dalam belajar semakin kuat.',
+        );
+      }
+
+      return list;
+    }
+
+    // Academic Advisor (PA) phrasing: practical, clear, non-bureaucratic
+    switch (band.tier) {
+      case _Tier.lowDeep:
+        list.add(
+          'Apresiasi capaian mahasiswa saat perwalian rutin dan dorong untuk mengikuti pengayaan seperti asisten praktikum atau riset.',
+        );
+      case _Tier.lowBorder:
+        list.add(
+          'Lakukan obrolan singkat saat pertemuan rutin untuk memastikan mahasiswa tetap nyaman mengikuti perkuliahan semester ini.',
+        );
+      case _Tier.mediumEarly:
+        list.add(
+          'Jadwalkan diskusi singkat 1-on-1 untuk memetakan mata kuliah yang dirasa menantang dan membantu mahasiswa menyusun jadwal belajar.',
+        );
+      case _Tier.mediumActive:
+        list.add(
+          'Ajak mahasiswa menyusun target perbaikan nilai dan kehadiran yang realistis, serta sarankan belajar bersama teman atau tutor sebaya.',
+        );
+      case _Tier.highUrgent:
+        list.add(
+          'Hubungi mahasiswa secara proaktif untuk konsultasi tatap muka guna membahas kendala studi yang sedang dihadapi.',
+        );
+      case _Tier.highIntensive:
+        list.add(
+          'Jadwalkan pendampingan rutin (tiap 2–3 minggu) dan koordinasikan dengan kaprodi atau layanan kampus terkait jika ada kendala non-akademik.',
+        );
+    }
+
+    if (gpa < 2.50) {
+      list.add(
+        'Bantu mahasiswa meninjau kembali mata kuliah yang nilainya masih rendah dan arahkan untuk memanfaatkan jam konsultasi dosen pengampu.',
+      );
+    } else if (gpaLevel == FuzzyLevel.medium) {
+      list.add(
+        'Diskusikan cara mengatur jadwal belajar agar capaian pada mata kuliah inti bisa meningkat lebih stabil.',
+      );
     }
 
     if (att < 75.0) {
       list.add(
-        'Konfirmasi alasan ketidakhadiran (< 75% berisiko terhadap syarat evaluasi/UAS); telusuri apakah ada kendala jadwal kerja, transportasi, atau kesehatan.',
+        'Tanyakan kendala di balik ketidakhadiran (< 75% berisiko pada syarat ujian), seperti masalah jadwal, transportasi, atau kesehatan.',
       );
     } else if (att < 85.0 && attLevel != FuzzyLevel.high) {
       list.add(
-        'Ingatkan mahasiswa untuk menjaga konsistensi kehadiran di atas 80% sebagai penyangga aman sebelum ujian akhir.',
+        'Ingatkan mahasiswa untuk menjaga kehadiran tetap konsisten di atas 80% menjelang ujian akhir.',
       );
     }
 
     if (effLevel == FuzzyLevel.low || eff < 2.50) {
       list.add(
-        'Terapkan pendekatan penguatan efikasi diri (Bandura): bantu memecah tugas besar menjadi target kecil yang mudah dicapai (mastery experience) serta hubungkan dengan mentor sebaya/kakak tingkat.',
+        'Bantu mahasiswa memecah target tugas menjadi langkah kecil agar lebih percaya diri dalam belajar, serta hubungkan dengan mentor sebaya bila tersedia.',
       );
     } else if (effLevel == FuzzyLevel.medium) {
       list.add(
-        'Berikan umpan balik positif yang spesifik atas progres tugas untuk memperkuat kepercayaan diri akademik mahasiswa.',
+        'Berikan umpan balik positif atas progres yang sudah baik untuk menjaga semangat dan rasa percaya diri mahasiswa.',
       );
     }
 
     if (lowestDimension != null && eff < 3.0) {
       list.add(
-        'Fokuskan diskusi bimbingan pada aspek "$lowestDimension" karena memiliki rata-rata skor paling rendah di antara dimensi kuesioner.',
+        'Fokuskan percakapan pada aspek "$lowestDimension" karena skornya paling rendah dibanding dimensi lainnya.',
       );
     }
 
@@ -283,21 +365,20 @@ class MentoringGuidanceHelper {
   }
 
   static List<String> _buildLiteratureBasis({
-    required _ScoreSubBand band,
     required FuzzyLevel effLevel,
     required FuzzyLevel attLevel,
   }) {
     final refs = <String>[
-      'Model Intervensi Bertingkat / Early Warning System (MTSS/EWS & NACADA): membedakan dukungan preventif (Tier 1), bimbingan terarah (Tier 2), hingga pendampingan intensif lintas unit (Tier 3).',
+      'Model Intervensi Bertingkat / Early Warning System (MTSS/EWS & NACADA): membedakan dukungan preventif (Tier 1), bimbingan terarah (Tier 2), hingga pendampingan intensif (Tier 3).',
     ];
     if (effLevel != FuzzyLevel.high) {
       refs.add(
-        'Social Cognitive Theory (Bandura) & TIASS (Darmayanti et al., 2024): efikasi diri akademik memengaruhi ketekunan belajar dan dapat ditingkatkan lewat pengalaman keberhasilan bertahap, teladan sebaya, serta umpan balik konstruktif.',
+        'Social Cognitive Theory (Bandura) & TIASS (Darmayanti et al., 2024): efikasi diri akademik memengaruhi ketekunan belajar dan dapat ditingkatkan lewat pengalaman keberhasilan bertahap serta umpan balik konstruktif.',
       );
     }
     if (attLevel != FuzzyLevel.high) {
       refs.add(
-        'Literatur Kehadiran & Retensi Mahasiswa: penurunan kehadiran merupakan indikator dini (early flag) keterlibatan belajar sebelum nilai akhir semester turun.',
+        'Literatur Kehadiran & Retensi Mahasiswa: penurunan kehadiran merupakan indikator dini keterlibatan belajar sebelum nilai akhir semester turun.',
       );
     }
     return refs;

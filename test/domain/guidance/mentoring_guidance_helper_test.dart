@@ -47,4 +47,26 @@ void main() {
     );
     expect(gIntensive.followUpSuggestions.first, isNot(gUrgent.followUpSuggestions.first));
   });
+
+  test('student audience uses natural direct "Anda" phrasing without KRS/SKS terms', () {
+    final res = engine.evaluate(
+      const FuzzyInput(gpa: 2.20, attendance: 60.0, selfEfficacy: 2.20),
+    );
+    final studentGuidance = MentoringGuidanceHelper.build(
+      res,
+      isStudentAudience: true,
+    );
+
+    expect(studentGuidance.interpretation, contains('Anda'));
+    expect(
+      studentGuidance.followUpSuggestions.any((s) => s.contains('Anda')),
+      isTrue,
+    );
+    expect(
+      studentGuidance.followUpSuggestions.any(
+        (s) => s.contains('KRS') || s.contains('SKS'),
+      ),
+      isFalse,
+    );
+  });
 }

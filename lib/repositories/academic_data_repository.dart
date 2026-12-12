@@ -395,6 +395,127 @@ class AcademicDataRepository {
 
     return issues;
   }
+
+  /// Fetches the active self-efficacy instrument, answer options, and active
+  /// questions from Supabase for read-only reference in Settings.
+  Future<InstrumentReferenceData?> fetchActiveInstrumentReference() async {
+    var instRow = await _client
+        .from('instruments')
+        .select()
+        .eq('is_active', true)
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+
+    instRow ??= await _client
+        .from('instruments')
+        .select()
+        .order('created_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+
+    if (instRow == null) return null;
+
+    final instId = instRow['id'] as String;
+    final results = await Future.wait([
+      _client
+          .from('answer_options')
+          .select('option_label, score_value, option_order')
+          .eq('instrument_id', instId)
+          .order('option_order', ascending: true),
+      _client
+          .from('questions')
+          .select(
+            'question_code, question_text, dimension, question_order, is_reverse_scored',
+          )
+          .eq('instrument_id', instId)
+          .eq('is_active', true)
+          .order('question_order', ascending: true),
+    ]);
+
+    final options = results[0]
+        .map(
+          (o) => InstrumentOptionRef(
+            label: o['option_label'] as String,
+            scoreValue: (o['score_value'] as num).toDouble(),
+            order: o['option_order'] as int,
+          ),
+        )
+        .toList();
+
+    final questions = results[1]
+        .map(
+          (q) => InstrumentQuestionRef(
+            code: q['question_code'] as String,
+            text: q['question_text'] as String,
+            dimension: (q['dimension'] as String?)?.trim(),
+            order: q['question_order'] as int,
+            isReverseScored: q['is_reverse_scored'] as bool? ?? false,
+          ),
+        )
+        .toList();
+
+    return InstrumentReferenceData(
+      name: instRow['name'] as String,
+      version: instRow['version'] as String,
+      referenceTitle: instRow['reference_title'] as String?,
+      referenceDoi: instRow['reference_doi'] as String?,
+      scaleType: instRow['scale_type'] as String? ?? 'Likert',
+      scaleCount: instRow['scale_count'] as int? ?? 4,
+      options: List.unmodifiable(options),
+      questions: List.unmodifiable(questions),
+    );
+  }
+}
+
+class InstrumentOptionRef {
+  const InstrumentOptionRef({
+    required this.label,
+    required this.scoreValue,
+    required this.order,
+  });
+
+  final String label;
+  final double scoreValue;
+  final int order;
+}
+
+class InstrumentQuestionRef {
+  const InstrumentQuestionRef({
+    required this.code,
+    required this.text,
+    this.dimension,
+    required this.order,
+    required this.isReverseScored,
+  });
+
+  final String code;
+  final String text;
+  final String? dimension;
+  final int order;
+  final bool isReverseScored;
+}
+
+class InstrumentReferenceData {
+  const InstrumentReferenceData({
+    required this.name,
+    required this.version,
+    this.referenceTitle,
+    this.referenceDoi,
+    required this.scaleType,
+    required this.scaleCount,
+    required this.options,
+    required this.questions,
+  });
+
+  final String name;
+  final String version;
+  final String? referenceTitle;
+  final String? referenceDoi;
+  final String scaleType;
+  final int scaleCount;
+  final List<InstrumentOptionRef> options;
+  final List<InstrumentQuestionRef> questions;
 }
 
 final academicDataRepositoryProvider = Provider<AcademicDataRepository>((ref) {
@@ -404,4 +525,9 @@ final academicDataRepositoryProvider = Provider<AcademicDataRepository>((ref) {
 final candidatesProvider =
     FutureProvider<List<RespondentAnalysisCandidate>>((ref) async {
   return ref.read(academicDataRepositoryProvider).fetchAllCandidates();
+});
+
+final activeInstrumentReferenceProvider =
+    FutureProvider<InstrumentReferenceData?>((ref) async {
+  return ref.read(academicDataRepositoryProvider).fetchActiveInstrumentReference();
 });

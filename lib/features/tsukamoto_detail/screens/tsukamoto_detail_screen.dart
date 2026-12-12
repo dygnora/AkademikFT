@@ -97,6 +97,7 @@ class TsukamotoDetailScreen extends ConsumerWidget {
                     dimensionScores: isPublicStudentView
                         ? const {}
                         : candidate.dimensionScores,
+                    isStudentAudience: isPublicStudentView,
                   ),
                   isPublicStudentView: isPublicStudentView,
                 ),
@@ -511,8 +512,8 @@ class _InterpretationAndGuidanceCard extends StatelessWidget {
             const Divider(height: 24),
             Text(
               isPublicStudentView
-                  ? 'Saran Langkah Berikutnya'
-                  : 'Rekomendasi Tindak Lanjut (Bahan Pertimbangan PA)',
+                  ? 'Saran untuk Anda'
+                  : 'Saran Tindak Lanjut (Bahan Pertimbangan PA)',
               style: theme.textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -537,33 +538,6 @@ class _InterpretationAndGuidanceCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (!isPublicStudentView &&
-                guidance.literatureBasis.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: Text(
-                  'Dasar Rujukan Akademik',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-                children: guidance.literatureBasis
-                    .map(
-                      (ref) => Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(
-                          '• $ref',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
           ],
         ),
       ),
