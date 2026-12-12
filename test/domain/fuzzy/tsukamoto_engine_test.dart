@@ -99,25 +99,37 @@ void main() {
     });
 
     test('matches manual Tsukamoto calculation for overlapping inputs', () {
-      // GPA = 2.50 -> low = (2.75 - 2.50)/0.5 = 0.5, medium = (2.50 - 2.25)/0.75 = 1/3, high = 0
+      // GPA = 2.50 -> low = (2.75 - 2.50)/0.75 = 1/3, medium = (2.50 - 2.35)/0.60 = 0.25, high = 0
       // Attendance = 77.5 -> low = 0, medium = 1.0, high = 0
       // Self-Efficacy = 2.75 -> low = 0, medium = 1.0, high = 0
       // Active rules:
-      // R1 (low, medium, medium): risk=2+1+1=4 -> highPriority, alpha = min(0.5, 1, 1) = 0.5, z = 50.0
-      // R2 (medium, medium, medium): risk=1+1+1=3 -> highPriority, alpha = min(1/3, 1, 1) = 1/3, z = 33.3333...
+      // R1 (low, medium, medium): risk=2+1+1=4 -> highPriority [50..100], alpha = 1/3, z = 50 + 50/3
+      // R2 (medium, medium, medium): risk=1+1+1=3 -> highPriority [50..100], alpha = 0.25, z = 62.5
       final result = engine.evaluate(
         const FuzzyInput(gpa: 2.50, attendance: 77.5, selfEfficacy: 2.75),
       );
-      const a1 = 0.5;
-      const a2 = 1.0 / 3.0;
-      const z1 = 50.0;
-      const z2 = 100.0 / 3.0;
+      const a1 = 1.0 / 3.0;
+      const a2 = 0.25;
+      const z1 = 50.0 + (50.0 * a1);
+      const z2 = 50.0 + (50.0 * a2);
       const expectedZ = (a1 * z1 + a2 * z2) / (a1 + a2);
 
       expect(result.status, TsukamotoStatus.success);
       expect(result.activeRules.length, 2);
       expect(result.sumAlpha, closeTo(a1 + a2, 1e-9));
       expect(result.finalScore, closeTo(expectedZ, 1e-9));
+    });
+
+    test('high GPA, high attendance, and moderate-high self-efficacy yields low priority', () {
+      final result = engine.evaluate(
+        const FuzzyInput(gpa: 3.84, attendance: 97.5, selfEfficacy: 3.13),
+      );
+      // Self-Efficacy = 3.13 -> medium = (3.25-3.13)/0.50 = 0.24, high = (3.13-2.95)/0.45 = 0.40
+      // R26 (lowPriority [0..50]): a=0.24, z=38.0; R27 (lowPriority [0..50]): a=0.40, z=30.0
+      // Z* = (0.24*38 + 0.40*30) / 0.64 = 33.0
+      expect(result.status, TsukamotoStatus.success);
+      expect(result.priorityCategory, PriorityCategory.low);
+      expect(result.finalScore, closeTo(33.0, 1e-6));
     });
 
     test('handles domain boundaries cleanly without NaN or Infinity', () {

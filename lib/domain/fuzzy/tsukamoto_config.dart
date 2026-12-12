@@ -74,37 +74,39 @@ class TsukamotoConfig {
     isSimulationMode: false,
     validationNote:
         'Konfigurasi model Fuzzy Tsukamoto aktif untuk penentuan prioritas pendampingan akademik.',
-    // TODO(research-gpa): Validate GPA boundaries with academic advising literature/experts.
+    // Konsisten menggunakan lebar overlap 10% dari rentang skala pada tiap variabel:
+    // - IPK (skala 4.00): 10% = 0.40 (overlap di 2.35–2.75 dan 3.10–3.50)
+    // - Kehadiran (skala 100%): 10% = 10.0 (overlap di 65–75 dan 80–90)
+    // - Self-Efficacy (rentang 3.00): 10% = 0.30 (overlap di 2.20–2.50 dan 2.95–3.25)
     gpaSets: const VariableFuzzySets(
       variableName: 'IPK',
       domainLabel: '0.00 – 4.00',
-      low: LeftShoulderMF(flatEnd: 2.25, zeroStart: 2.75),
-      medium: TriangularMF(left: 2.25, peak: 3.00, right: 3.50),
-      high: RightShoulderMF(zeroEnd: 3.25, flatStart: 3.60),
+      low: LeftShoulderMF(flatEnd: 2.00, zeroStart: 2.75),
+      medium: TriangularMF(left: 2.35, peak: 2.95, right: 3.50),
+      high: RightShoulderMF(zeroEnd: 3.10, flatStart: 3.60),
     ),
-    // TODO(research-attendance): Validate Attendance boundaries with institutional/literature evidence.
     attendanceSets: const VariableFuzzySets(
       variableName: 'Kehadiran',
       domainLabel: '0 – 100%',
-      low: LeftShoulderMF(flatEnd: 60.0, zeroStart: 75.0),
+      low: LeftShoulderMF(flatEnd: 55.0, zeroStart: 75.0),
       medium: TriangularMF(left: 65.0, peak: 77.5, right: 90.0),
-      high: RightShoulderMF(zeroEnd: 80.0, flatStart: 92.0),
+      high: RightShoulderMF(zeroEnd: 80.0, flatStart: 95.0),
     ),
-    // TODO(research-efficacy): Validate Self-Efficacy boundaries against TIASS 16-item adaptation.
     selfEfficacySets: const VariableFuzzySets(
       variableName: 'Academic Self-Efficacy',
       domainLabel: '1.00 – 4.00',
       low: LeftShoulderMF(flatEnd: 1.75, zeroStart: 2.50),
-      medium: TriangularMF(left: 2.00, peak: 2.75, right: 3.25),
-      high: RightShoulderMF(zeroEnd: 3.00, flatStart: 3.50),
+      medium: TriangularMF(left: 2.20, peak: 2.75, right: 3.25),
+      high: RightShoulderMF(zeroEnd: 2.95, flatStart: 3.40),
     ),
-    // Two monotonic consequents on 0–100 domain as required by Fuzzy Tsukamoto.
+    // Two monotonic consequents partitioned cleanly on 0–50 and 50–100
+    // so a `Prioritas Rendah` rule never produces a high-priority score (> 50).
     lowPriorityConsequent: const MonotonicDecreasingMF(
       minDomain: 0.0,
-      maxDomain: 100.0,
+      maxDomain: 50.0,
     ),
     highPriorityConsequent: const MonotonicIncreasingMF(
-      minDomain: 0.0,
+      minDomain: 50.0,
       maxDomain: 100.0,
     ),
     // TODO(research-thresholds): Validate final Z* classification thresholds.

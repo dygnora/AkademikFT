@@ -353,31 +353,47 @@ class _StudentResultCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 if (!candidate.isEligibleForTsukamoto)
                   const StatusBadge(
-                    label: 'Belum Dapat Dihitung',
+                    label: 'Data Belum Lengkap',
                     color: AppTheme.secondaryColor,
                     icon: Icons.warning_amber_rounded,
                   )
                 else if (score != null && category != null)
                   StatusBadge(
-                    label: 'Z* ${AppFormatters.formatScore(score)} • ${category.label}',
+                    label:
+                        'Prioritas ${category.label} (${AppFormatters.formatScore(score)})',
                     color: _categoryColor(category),
                     icon: Icons.insights_rounded,
                   ),
               ],
             ),
             const Divider(height: 22),
-            Text(
-              'Ringkasan Input:',
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '• IPK: ${AppFormatters.formatGpa(candidate.gpa)}\n'
-              '• Kehadiran (${candidate.completedSemesters}/4 Sem): ${AppFormatters.formatAttendance(candidate.attendanceAverage)}\n'
-              '• Academic Self-Efficacy: ${AppFormatters.formatSelfEfficacy(candidate.selfEfficacyScore)}',
-              style: theme.textTheme.bodySmall,
+            Row(
+              children: [
+                Expanded(
+                  child: _LookupMetricBox(
+                    label: 'IPK',
+                    value: AppFormatters.formatGpa(candidate.gpa),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _LookupMetricBox(
+                    label: 'Kehadiran',
+                    value: AppFormatters.formatAttendance(
+                      candidate.attendanceAverage,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _LookupMetricBox(
+                    label: 'Efikasi Diri',
+                    value: AppFormatters.formatSelfEfficacy(
+                      candidate.selfEfficacyScore,
+                    ),
+                  ),
+                ),
+              ],
             ),
             if (!candidate.isEligibleForTsukamoto) ...[
               const SizedBox(height: 10),
@@ -404,7 +420,7 @@ class _StudentResultCard extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.visibility_outlined),
-                label: const Text('Lihat Rincian Perhitungan Tsukamoto'),
+                label: const Text('Lihat Penjelasan & Rincian'),
               ),
             ),
           ],
@@ -419,5 +435,44 @@ class _StudentResultCard extends StatelessWidget {
       PriorityCategory.medium => const Color(0xFFD97706),
       PriorityCategory.low => const Color(0xFF15803D),
     };
+  }
+}
+
+class _LookupMetricBox extends StatelessWidget {
+  const _LookupMetricBox({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

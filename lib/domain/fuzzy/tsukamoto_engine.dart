@@ -75,7 +75,7 @@ class TsukamotoEngine {
       );
     }
 
-    final zStar = (sumAlphaZ / sumAlpha).clamp(0.0, 100.0);
+    final zStar = sumAlphaZ / sumAlpha;
     final category = cfg.outputThresholds?.classify(zStar);
 
     return TsukamotoResult(

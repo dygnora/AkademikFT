@@ -528,7 +528,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   List<RespondentAnalysisCandidate> _applyFilters(
     List<RespondentAnalysisCandidate> source,
   ) {
-    return source.where((c) {
+    final list = source.where((c) {
       if (_selectedProdi != null && c.studyProgramName != _selectedProdi) {
         return false;
       }
@@ -551,6 +551,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           c.tsukamotoResult?.priorityCategory == PriorityCategory.low,
       };
     }).toList();
+
+    // Sort highest priority score first so Dosen PA sees urgent students at the top.
+    list.sort((a, b) {
+      final scoreA = a.tsukamotoResult?.finalScore;
+      final scoreB = b.tsukamotoResult?.finalScore;
+      if (scoreA != null && scoreB != null) {
+        final cmp = scoreB.compareTo(scoreA);
+        if (cmp != 0) return cmp;
+      } else if (scoreA != null) {
+        return -1;
+      } else if (scoreB != null) {
+        return 1;
+      }
+      return a.fullName.compareTo(b.fullName);
+    });
+
+    return list;
   }
 }
 
@@ -700,13 +717,14 @@ class _CandidateCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   if (!candidate.isEligibleForTsukamoto)
                     const StatusBadge(
-                      label: 'Belum Dapat Dihitung',
+                      label: 'Data Belum Lengkap',
                       color: AppTheme.secondaryColor,
                       icon: Icons.warning_amber_rounded,
                     )
                   else if (score != null && category != null)
                     StatusBadge(
-                      label: 'Z* ${AppFormatters.formatScore(score)} • ${category.label}',
+                      label:
+                          '${category.label} (${AppFormatters.formatScore(score)})',
                       color: _categoryColor(category),
                       icon: Icons.insights_rounded,
                     )
@@ -718,24 +736,30 @@ class _CandidateCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
+              Row(
                 children: [
-                  _MetricChip(
-                    label: 'IPK',
-                    value: AppFormatters.formatGpa(candidate.gpa),
-                  ),
-                  _MetricChip(
-                    label: 'Kehadiran (${candidate.completedSemesters}/4 Sem)',
-                    value: AppFormatters.formatAttendance(
-                      candidate.attendanceAverage,
+                  Expanded(
+                    child: _MetricChip(
+                      label: 'IPK',
+                      value: AppFormatters.formatGpa(candidate.gpa),
                     ),
                   ),
-                  _MetricChip(
-                    label: 'Self-Efficacy',
-                    value: AppFormatters.formatSelfEfficacy(
-                      candidate.selfEfficacyScore,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _MetricChip(
+                      label: 'Kehadiran',
+                      value: AppFormatters.formatAttendance(
+                        candidate.attendanceAverage,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _MetricChip(
+                      label: 'Efikasi Diri',
+                      value: AppFormatters.formatSelfEfficacy(
+                        candidate.selfEfficacyScore,
+                      ),
                     ),
                   ),
                 ],
